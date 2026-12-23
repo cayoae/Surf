@@ -9,10 +9,12 @@ from js import avisar, rodarModelo
 from PIL import Image
 from pyodide.ffi import to_js
 
+from surf import busca as _busca
 from surf.analise import analisar_quadros, avaliar
-from surf.pose_onnx import interpretar, preparar
+from surf.pose_onnx import SOBREPOSICAO, interpretar, preparar
 
 quadros = []
+busca = None
 
 
 def guardar(rgba, largura, altura, primeiro):
@@ -21,15 +23,35 @@ def guardar(rgba, largura, altura, primeiro):
     quadros.append(cv2.cvtColor(np.asarray(rgba.to_py(), np.uint8).reshape(altura, largura, 4), cv2.COLOR_RGBA2BGR))
 
 
+def comecar_busca():
+    """Prepara a busca das ondas e diz ao JavaScript como olhar cada quadro (o que surf/busca.py faz no computador)."""
+    global busca
+    busca = _busca.Busca()
+    olhar = dict(lado=_busca.LADO, recorte=_busca.RECORTE, folga=_busca.FOLGA, menor=_busca.MENOR,
+                 confianca=_busca.CONFIANCA, sobreposicao=SOBREPOSICAO)
+    return json.dumps(dict(por_segundo=_busca.POR_SEGUNDO, olhar=olhar))
+
+
+def juntar(t, dados, mini):
+    pessoas = np.asarray(dados.to_py(), np.float32).reshape(-1, 6)  # caixa, confianca, nota
+    quadro = cv2.cvtColor(np.asarray(mini.to_py(), np.uint8).reshape(90, 160, 4), cv2.COLOR_RGBA2BGR)
+    busca.juntar(t, [(p[:4], p[5]) for p in pessoas], quadro)
+
+
+def ondas(acabou):
+    return json.dumps(busca.ondas(acabou))
+
+
 async def _detectar(tipo, imagem, lado):
     entrada, volta = preparar(imagem, lado)
     r = await rodarModelo(tipo, to_js(entrada.ravel()), lado)
     return interpretar(np.asarray(r.dados.to_py(), np.float32).reshape(tuple(r.forma.to_py())), volta)
 
 
-async def analisar(fps, lados):
+async def analisar(fps, lados, alvo=None):
     """Devolve (relatorio em JSON, [quadros prontos em JPEG]) ou None se nao achar surfista."""
-    gerador = analisar_quadros(list(quadros), fps, lambda etapa, f: avisar(etapa, 0.75 * f))
+    gerador = analisar_quadros(list(quadros), fps, lambda etapa, f: avisar(etapa, 0.75 * f),
+                               (alvo[0], alvo[1:]) if alvo else None)
     quadros.clear()
     respostas = None
     while True:

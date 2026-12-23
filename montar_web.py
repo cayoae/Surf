@@ -1,11 +1,14 @@
 """Monta a versao que roda dentro do navegador, sem instalar nada, na pasta web_pronta/.
 
-    python montar_web.py --pyodide pasta/pyodide --ort pasta/onnxruntime-web/dist --modelos pasta_dos_onnx
+    python montar_web.py --pyodide pasta/pyodide --ort pasta/onnxruntime-web/dist --leitor pasta/mediabunny/dist/bundles
+        --modelos pasta_dos_onnx
 
 - pyodide: do pacote pyodide-<versao>.tar.bz2 (github.com/pyodide/pyodide/releases)
 - ort: do pacote npm onnxruntime-web
-- modelos: yolo26n_640.onnx e yolo26s_448.onnx, exportados com
-  YOLO("yolo26n-pose.pt").export(format="onnx", imgsz=640, simplify=False, opset=17)
+- leitor: do pacote npm mediabunny (le o mp4 e entrega os quadros em sequencia)
+- modelos: yolo26n.onnx e yolo26s_448.onnx, exportados com
+  YOLO("yolo26n-pose.pt").export(format="onnx", imgsz=640, simplify=False, opset=17, dynamic=True)
+  YOLO("yolo26s-pose.pt").export(format="onnx", imgsz=448, simplify=False, opset=17)
 """
 import argparse
 import base64
@@ -15,7 +18,7 @@ import zipfile
 from pathlib import Path
 
 AQUI = Path(__file__).parent
-MODELOS = {"buscar": ("yolo26n_640.onnx", 640), "pose": ("yolo26s_448.onnx", 448)}
+MODELOS = {"buscar": ("yolo26n.onnx", 640), "pose": ("yolo26s_448.onnx", 448), "surfando": (AQUI / "surf/surfando.onnx", 128)}
 PACOTES = ("numpy-2", "opencv_python-", "pillow-")
 PARTE = 15 * 1024**2  # em base64 cada parte fica com 20 MB, abaixo do limite de publicacao
 FORA = ("test", "tests", "idlelib", "ensurepip", "_pyrepl", "f2py", "include", "lib2to3", "turtledemo", "pydoc_data")
@@ -39,13 +42,14 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--pyodide", type=Path, required=True)
     ap.add_argument("--ort", type=Path, required=True)
+    ap.add_argument("--leitor", type=Path, required=True)
     ap.add_argument("--modelos", type=Path, required=True)
     ap.add_argument("--exemplos", type=Path, help="pasta com nome.mp4 e nome.jpg dos videos de exemplo")
     ap.add_argument("--saida", type=Path, default=AQUI / "web_pronta")
     a = ap.parse_args()
     if a.saida.exists():
         shutil.rmtree(a.saida)
-    for sub in ("pyodide", "ort", "modelos"):
+    for sub in ("pyodide", "ort", "leitor", "modelos"):
         (a.saida / sub).mkdir(parents=True)
 
     for nome in ("index.html", "motor.js", "modelo.js"):
@@ -65,6 +69,8 @@ def main():
     (a.saida / "pyodide/bibliotecas.json").write_text(json.dumps(bibliotecas, ensure_ascii=False), encoding="utf-8")
     for nome in ("ort.wasm.min.js", "ort-wasm-simd-threaded.mjs", "ort-wasm-simd-threaded.wasm"):
         shutil.copy(a.ort / nome, a.saida / "ort")
+
+    shutil.copy(a.leitor / "mediabunny.min.mjs", a.saida / "leitor")
 
     lista = {}
     for tipo, (nome, lado) in MODELOS.items():

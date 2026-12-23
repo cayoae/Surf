@@ -61,17 +61,21 @@ def ler_quadros(caminho, inicio=0.0, fim=None, lentidao=1.0):
     return quadros, fps * lentidao / passo
 
 
-def cortes_de_cena(quadros, limiar=0.55):
+def assinatura(quadro):
+    """Resumo das cores do quadro, para comparar um com o outro."""
+    mini = cv2.cvtColor(cv2.resize(quadro, (160, 90)), cv2.COLOR_BGR2HSV)
+    hist = cv2.calcHist([mini], [0, 1, 2], None, [12, 6, 6], [0, 180, 0, 256, 0, 256])
+    return cv2.normalize(hist, hist, 1, 0, cv2.NORM_L1)
+
+
+def mudou_de_cena(antes, depois, limiar=0.55):
+    return cv2.compareHist(antes, depois, cv2.HISTCMP_BHATTACHARYYA) > limiar
+
+
+def cortes_de_cena(quadros):
     """Indices onde a imagem muda de cena (inclui 0 e o total)."""
-    cortes, anterior = [0], None
-    for i, quadro in enumerate(quadros):
-        mini = cv2.cvtColor(cv2.resize(quadro, (160, 90)), cv2.COLOR_BGR2HSV)
-        hist = cv2.calcHist([mini], [0, 1, 2], None, [12, 6, 6], [0, 180, 0, 256, 0, 256])
-        cv2.normalize(hist, hist, 1, 0, cv2.NORM_L1)
-        if anterior is not None and cv2.compareHist(anterior, hist, cv2.HISTCMP_BHATTACHARYYA) > limiar:
-            cortes.append(i)
-        anterior = hist
-    return cortes + [len(quadros)]
+    resumos = [assinatura(q) for q in quadros]
+    return [0] + [i for i in range(1, len(quadros)) if mudou_de_cena(resumos[i - 1], resumos[i])] + [len(quadros)]
 
 
 def _iou(a, b):
@@ -235,8 +239,10 @@ def _completar(trilha, quadros, avisar):
                 falhas = 0
 
 
-def acompanhar(quadros, fps, avisar=lambda etapa, fracao: None):
+def acompanhar(quadros, fps, avisar=lambda etapa, fracao: None, alvo=None):
     """Gerador: devolve a Trilha do surfista que pega a onda neste trecho, ou None.
+
+    alvo: (quadro, caixa) de quem interessa, quando ja se sabe; senao escolhe quem parece pegar a onda.
 
     avisar(etapa, fracao) e chamado durante o trabalho, com fracao de 0 a 1.
     """
@@ -257,9 +263,17 @@ def acompanhar(quadros, fps, avisar=lambda etapa, fracao: None):
         candidatas.append(trilha)
     if not candidatas:
         return None
+    if alvo is not None:
+        candidatas = [c for c in candidatas if _e_o_alvo(c, *alvo)] or candidatas
     principal = max(candidatas, key=_interesse)
     yield from _completar(principal, quadros, lambda f: avisar("medindo o corpo", 0.25 + 0.75 * f))
     return principal
+
+
+def _e_o_alvo(trilha, quadro, caixa):
+    perto = np.flatnonzero(trilha.visivel)
+    t = perto[np.argmin(np.abs(perto - quadro))]
+    return abs(t - quadro) <= MAX_LACUNA and _iou(trilha.caixas[t], caixa) > 0.2
 
 
 def _interesse(trilha):

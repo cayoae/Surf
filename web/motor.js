@@ -1,5 +1,6 @@
 // Roda o mesmo Python do projeto (pasta surf/) dentro do navegador, com o Pyodide. O video nao sai do computador.
 import { loadPyodide } from "./pyodide/pyodide.mjs";
+import { Input, BlobSource, CanvasSink, MP4, QTFF, WEBM, MATROSKA } from "./leitor/mediabunny.min.mjs";
 
 const NUCLEOS = Math.min(6, Math.floor((navigator.hardwareConcurrency || 2) / 2) + 1);
 const base = new URL("./", self.location).href;
@@ -83,15 +84,16 @@ async function preparar() {
 
 const fila = [];
 function distribuir() {
-  for (const w of ajudantes) if (w.livre && fila.length) { w.livre = false; const p = fila.shift(); w.postMessage(p, [p.entrada.buffer]); }
+  for (const w of ajudantes) if (w.livre && fila.length) { w.livre = false; w.postMessage(...fila.shift()); }
 }
-// Chamado pelo Python: devolve a saida do modelo.
-self.rodarModelo = (tipo, entrada, lado) => new Promise((ok, falha) => {
+const pedir = (pedido, levar) => new Promise((ok, falha) => {
   const id = proximo++;
   espera.set(id, { ok, falha });
-  fila.push({ id, tipo, entrada: new Float32Array(entrada), lado });
+  fila.push([{ id, ...pedido }, levar]);
   distribuir();
 });
+// Chamado pelo Python: devolve a saida do modelo.
+self.rodarModelo = (tipo, entrada, lado) => { entrada = new Float32Array(entrada); return pedir({ tipo, entrada, lado }, [entrada.buffer]); };
 self.avisar = (etapa, fracao) => postMessage({ tipo: "andamento", etapa, fracao });
 
 // Zip minimo, so com arquivos guardados sem compressao.
@@ -113,17 +115,117 @@ function zipSimples(arquivos) {
   return juntar([...corpo, ...indice, registro([[4, 0x06054b50], [2, 0], [2, 0], [2, total], [2, total], [4, tamanhoIndice], [4, posicao], [2, 0]], 22)]);
 }
 
+/* ---- ler o video ---- */
+
+// Abre o arquivo e decodifica em sequencia, sem pular: num video longo e varias vezes mais rapido que o <video>.
+// Quando o navegador nao deixa, quem entrega cada quadro e a pagina, pulando no <video> dela.
+async function abrirVideo(arquivo) {
+  try {
+    const entrada = new Input({ source: new BlobSource(arquivo), formats: [MP4, QTFF, WEBM, MATROSKA] });
+    const trilha = await entrada.getPrimaryVideoTrack();
+    if (typeof VideoDecoder === "undefined" || !trilha || !(await trilha.canDecode())) return null;
+    const largura = await trilha.getDisplayWidth(), altura = await trilha.getDisplayHeight(), primeiro = Math.max(0, await trilha.getFirstTimestamp());
+    return { trilha, largura, altura, primeiro, duracao: await trilha.computeDuration() };
+  } catch (e) { console.warn("leitura direta:", e); return null; }
+}
+function medida({ largura, altura }, maior) {
+  const e = Math.min(1, maior / Math.max(largura, altura));
+  return { width: Math.round(largura * e / 2) * 2, height: Math.round(altura * e / 2) * 2, fit: "fill" };
+}
+async function* quadros(video, tempos, maior) {
+  if (video.trilha) {
+    const fonte = new CanvasSink(video.trilha, { ...medida(video, maior), poolSize: 3 });
+    let i = 0;
+    for await (const q of fonte.canvasesAtTimestamps(tempos.map(t => Math.max(t, video.primeiro)))) {
+      if (q) yield { t: tempos[i], imagem: q.canvas };
+      i++;
+    }
+  } else for (const t of tempos) yield { t, imagem: await pedirQuadro(t, maior) };
+}
+let esperaQuadro = null, vez = Promise.resolve();  // um pedido por vez: a pagina so tem um <video>
+const pedirQuadro = (t, maior) => vez = vez.catch(() => {}).then(() => new Promise((ok, falha) => { esperaQuadro = { ok, falha }; postMessage({ tipo: "quero-quadro", t, maior }); }));
+
+let aberto = {};
+async function abrir(arquivo, reserva) {
+  if (aberto.arquivo !== arquivo.id) aberto = { arquivo: arquivo.id, video: (await abrirVideo(arquivo.blob)) || { ...reserva, primeiro: 0 } };
+  return aberto.video;
+}
+
+/* ---- achar as ondas ---- */
+let busca = null, pausa = null, seguir = () => {};  // a busca espera enquanto uma onda e analisada
+
+async function procurar({ arquivo, reserva }) {
+  const esta = busca = { parar: false };
+  const regras = JSON.parse(py.globals.get("ponte").comecar_busca());
+  const video = await abrir(arquivo, reserva), n = Math.max(1, Math.ceil(video.duracao * regras.por_segundo)), ponte = py.globals.get("ponte");
+  const tempos = Array.from({ length: n }, (_, i) => i / regras.por_segundo), emVoo = [], comeco = performance.now();
+  let feitos = 0, enviadas = 0, parado = 0, mostrando = Promise.resolve();
+
+  const mostrar = acabou => {
+    const ondas = JSON.parse(ponte.ondas(acabou));
+    for (const o of ondas.slice(enviadas)) { const i = enviadas++; mostrando = mostrando.then(() => capa(video, o)).catch(() => null).then(imagem => { if (!esta.parar) postMessage({ tipo: "onda", i, onda: o, imagem }); }); }
+  };
+  const receber = async () => {
+    const { t, resposta } = emVoo.shift(), r = await resposta;
+    ponte.juntar(t, r.dados, r.mini);
+    feitos++;
+    if (feitos % 10 === 0) mostrar(false);
+    postMessage({ tipo: "procurando", fracao: feitos / n, segundos: (performance.now() - comeco - parado) / 1000, ate: t });
+  };
+  for await (const { t, imagem } of quadros(video, tempos, 1280)) {
+    if (pausa) { const antes = performance.now(); await pausa; parado += performance.now() - antes; }
+    if (esta.parar) return;
+    const copia = await createImageBitmap(imagem);
+    emVoo.push({ t, resposta: pedir({ imagem: copia, ...regras.olhar }, [copia]) });
+    if (emVoo.length > ajudantes.length + 2) await receber();
+  }
+  while (emVoo.length) { if (esta.parar) return; await receber(); }
+  mostrar(true);
+  await mostrando;
+  if (!esta.parar) postMessage({ tipo: "procurou", duracao: video.duracao, segundos: (performance.now() - comeco - parado) / 1000 });
+}
+
+// Imagem da onda na lista: um recorte 16:9 em volta da pessoa, que de longe seria so um ponto.
+async function capa(video, onda) {
+  for await (const { imagem } of quadros(video, [onda.capa], 1280)) {
+    const [x0, y0, x1, y1] = onda.caixa, L = imagem.width, A = imagem.height;
+    const largura = Math.min(L, A * 16 / 9, Math.max(6 * Math.max(x1 - x0, y1 - y0), L / 4)), altura = largura * 9 / 16;
+    const x = Math.min(Math.max((x0 + x1) / 2 - largura / 2, 0), L - largura), y = Math.min(Math.max((y0 + y1) / 2 - altura / 2, 0), A - altura);
+    const t = new OffscreenCanvas(480, 270); t.getContext("2d").drawImage(imagem, x, y, largura, altura, 0, 0, 480, 270);
+    return t.convertToBlob({ type: "image/jpeg", quality: .8 });
+  }
+}
+
+/* ---- analisar um trecho ---- */
+async function analisar({ arquivo, reserva, inicio, fim, lento, fps, alvo }) {
+  const video = await abrir(arquivo, reserva), passo = lento / fps, total = Math.floor((Math.min(fim, video.duracao) - inicio) / passo), ponte = py.globals.get("ponte");
+  let i = 0, copia;
+  for await (const { imagem } of quadros(video, Array.from({ length: total }, (_, k) => inicio + (k + .5) * passo), 1280)) {
+    copia ??= new OffscreenCanvas(imagem.width, imagem.height).getContext("2d", { willReadFrequently: true });
+    copia.drawImage(imagem, 0, 0);
+    ponte.guardar(copia.getImageData(0, 0, imagem.width, imagem.height).data, imagem.width, imagem.height, i === 0);
+    postMessage({ tipo: "lendo", fracao: ++i / total });
+  }
+  if (!i) throw new Error("não consegui ler este trecho do vídeo");
+  const mira = alvo ? py.toPy([(alvo.t - inicio) / lento, ...alvo.caixa]) : undefined;
+  const r = await ponte.analisar(fps, py.globals.get("LADOS"), mira);
+  postMessage({ tipo: "resultado", resposta: r ? { relatorio: JSON.parse(r[0]), quadros: r[1] } : null });
+}
+
 const pronto = preparar();
 pronto.then(() => postMessage({ tipo: "pronto" }), e => postMessage({ tipo: "falhou", erro: String(e?.message || e) }));
 
 self.onmessage = async ({ data }) => {
+  if (data.quadro !== undefined) { const { ok, falha } = esperaQuadro; return data.quadro ? ok(data.quadro) : falha(new Error("O navegador travou ao ler o vídeo.")); }
+  if (data.parar) { if (busca) busca.parar = true; return seguir(); }
+  if (data.pausar) { pausa ??= new Promise(ok => seguir = () => { pausa = null; ok(); }); return; }
+  if (data.continuar) return seguir();
+  const tipo = data.procurar ? "procurar" : "analisar";
   try {
     await pronto;
-    if (data.quadro) return py.globals.get("ponte").guardar(data.quadro, data.largura, data.altura, !!data.primeiro);
-    const r = await py.globals.get("ponte").analisar(data.fps, py.globals.get("LADOS"));
-    postMessage({ tipo: "resultado", resposta: r ? { relatorio: JSON.parse(r[0]), quadros: r[1] } : null });
+    await (data.procurar ? procurar(data.procurar) : analisar(data.analisar));
   } catch (e) {
     console.error(e);
-    postMessage({ tipo: "erro", erro: String(e?.message || e).trim().split("\n").pop() });
+    postMessage({ tipo: "erro", em: tipo, erro: String(e?.message || e).trim().split("\n").pop() });
   }
 };

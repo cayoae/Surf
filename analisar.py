@@ -3,6 +3,7 @@
     python analisar.py meu_video.mp4
     python analisar.py meu_video.mp4 --inicio 12 --fim 20
     python analisar.py meu_video.mp4 --lentidao 4      (video em camera lenta 4x)
+    python analisar.py video_longo.mp4 --achar         (so lista as ondas, com o trecho de cada uma)
 
 Grava <video>_analise.mp4 (com o ghost) e <video>_analise.json.
 """
@@ -10,7 +11,7 @@ import argparse
 import json
 from pathlib import Path
 
-from surf import referencia
+from surf import busca, referencia
 from surf.analise import processar
 from surf.percepcao import DetectorYolo
 
@@ -20,11 +21,18 @@ def main():
     ap.add_argument("video", type=Path)
     ap.add_argument("--inicio", type=float, default=0.0, help="segundo em que comeca o trecho")
     ap.add_argument("--fim", type=float, help="segundo em que termina o trecho")
+    ap.add_argument("--achar", action="store_true", help="lista as ondas do video, sem analisar")
     ap.add_argument("--lentidao", type=float, default=1.0, help="quantas vezes o video esta mais lento que o real")
     ap.add_argument("--modelos", type=Path, default=Path("modelos"), help="pasta dos pesos (baixados na primeira vez)")
     ap.add_argument("--saida", type=Path, help="pasta de saida (padrao: a do video)")
     a = ap.parse_args()
 
+    if a.achar:
+        ondas = busca.procurar(a.video, busca.Olheiro(a.modelos))
+        print(f"Ondas encontradas: {len(ondas)}")
+        for o in ondas:
+            print(f"• em pé de {o['sobe']:.1f} a {o['fim']:.1f} s: --inicio {o['inicio']:.1f} --fim {o['termina']:.1f}")
+        return
     if not referencia.ARQUIVO.exists():
         print("Aviso: sem surf/referencia.json não há ghost nem comparação, só as medidas.")
     pasta = a.saida or a.video.parent

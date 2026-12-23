@@ -14,6 +14,7 @@ perto do pico? Como estava o corpo? O README explica como usar.
 - [x] Dizer "nao sei" quando o video nao permite medir
 - [x] Dizer se a pessoa caiu ou seguiu em pe, e por quantos segundos
 - [x] Dizer se ela ficou em pe olhando para baixo
+- [x] Achar as ondas sozinho num video longo, na pagina e por comando (`--achar`)
 - [x] Tela para enviar o video, ver o resultado e dizer se o programa acertou (roda no proprio computador)
 
 ### O quanto acerta hoje
@@ -38,6 +39,40 @@ Testes com ondas novas, anotadas a olho por quem programa (nao por instrutor), c
   Nao procurei quem olhava para baixo e escapou.
 - A pose das pernas falha quando a pessoa sobe de frente para a camera. Nesse caso o programa nao da dica de joelho.
 
+### Achar as ondas num video longo
+Medido em 25 videos (80 minutos) que nao entraram no ajuste. As ondas foram anotadas antes, sem ver a resposta do programa,
+por agentes de IA olhando os quadros, nao por gente. So conta como achada a onda em que o trecho oferecido inclui a subida
+(ou, se a pessoa ja aparece em pe, a pessoa em pe).
+
+| Videos | Subida visivel | Ja em pe | Alarmes falsos | Repetidas |
+|---|---|---|---|---|
+| Sessao numa praia, 16 min | 70 de 85 | 61 de 69 | 0 de 105 | 2 |
+| 18 videos variados, 47 min | 39 de 57 | 128 de 151 | 12 de 209 | 44 |
+| 6 videos de praia, filmados de longe | 2 de 13 | 9 de 18 | 3 de 15 | 2 |
+| **Total** | **111 de 155** | **198 de 238** | **15 de 329** | **48** |
+
+| Altura da pessoa na imagem | Ondas achadas |
+|---|---|
+| ate 6% | 5 de 25 |
+| 6 a 10% | 11 de 20 |
+| 10 a 15% | 35 de 53 |
+| 15 a 25% | 149 de 171 |
+| mais de 25% | 109 de 122 |
+
+- O instante em que a pessoa sobe erra 0,5 s no meio e ate 1,4 s em 90% dos casos; por isso o trecho comeca 2,5 s antes.
+- "Repetida" e a mesma onda oferecida duas vezes.
+- Os 15 alarmes falsos, vistos um a um: gente andando na areia com a prancha, gente parada na agua perto da camera (com
+  uma foca), windsurf e um caiaque.
+- Os mesmos videos ja tinham sido medidos uma vez com uma versao anterior. Nos 19 primeiros (sem os 6 de longe) ela achou
+  293 de 362 ondas com 16 falsos; esta acha 298 com 12. As mudancas de la para ca foram escolhidas so nos videos de ajuste.
+- Ondas filmadas da propria prancha, sem a pessoa aparecer, ele nao acha (2 de 2 perdidas).
+- Quase tudo e video editado, com cortes. **Falta medir numa gravacao continua, com o celular parado na areia**, que e o
+  uso esperado: nao consegui nenhuma com licenca e acesso livres.
+
+Como funciona: 2 quadros por segundo, o YOLO26n acha as pessoas e `surf/surfando.onnx` (6 MB, treinado com 44 videos, metade deles sem surfe em pe) da a
+chance de cada uma estar surfando em pe; `surf/busca.py` junta as notas no tempo. Aumentar a imagem nao salvou quem aparece
+com menos de 6% da altura.
+
 ### Proximos passos
 Sem instrutor por enquanto, o "ideal" vem de profissionais.
 
@@ -51,8 +86,9 @@ Sem instrutor por enquanto, o "ideal" vem de profissionais.
 5. [ ] Pagina mais precisa e rapida: usar a placa de video (WebGPU) permite o modelo de pose grande. Hoje o pequeno erra
    mais: num clipe de iniciante comprimido mediu 0,6 s de subida onde o grande mede 2,7 s
 6. [ ] Decidir a licenca do modelo de pose: a do YOLO (AGPL) exige versao paga em produto comercial fechado
-7. [ ] Achar as ondas sozinho num video longo; comparar varias ondas da mesma pessoa; direcao da descida
-8. [ ] So depois: outras manobras e nivel do surfista
+7. [ ] Medir a procura das ondas numa gravacao continua de verdade, de preferencia do dono do projeto
+8. [ ] Ideias ainda nao aprovadas: comparar varias ondas da mesma pessoa; direcao da descida
+9. [ ] So depois: outras manobras e nivel do surfista
 
 ---
 

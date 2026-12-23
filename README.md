@@ -15,7 +15,17 @@ experiente no mesmo instante (verde) e uma seta até a espuma: verde se a distâ
 
 `web/` é uma página que roda este mesmo Python dentro do navegador: o vídeo não sai do aparelho. `python montar_web.py`
 junta tudo em `web_pronta/`, uma pasta de arquivos comuns que qualquer hospedagem simples serve. Use Chrome ou Edge no
-computador. Na primeira vez a página baixa uns 150 MB, e uma onda de 5 segundos leva cerca de 1 minuto.
+computador. Na primeira vez a página baixa uns 160 MB, e uma onda de 5 segundos leva cerca de 1 minuto.
+
+### Vídeo longo: ele acha as ondas
+
+Num vídeo de mais de 20 segundos a página procura sozinha os momentos em que alguém está em pé na prancha. As ondas vão
+aparecendo com a hora e uma imagem; um clique analisa a escolhida, mesmo antes de a procura acabar. **Ajustar o trecho**
+abre a marcação já preenchida, e **Marcar à mão** continua como antes.
+
+Em 25 vídeos que não entraram no ajuste (80 minutos), ele achou 309 de 393 ondas e deu 15 alarmes falsos. Quem ocupa
+menos de um décimo da altura da imagem passa na maioria das vezes sem ser visto (16 achadas de 45): use o
+zoom. Os números completos estão no `Roadmap.md`.
 
 Para caber no navegador ela usa um modelo de pose menor. Em 14 take-offs, deu o mesmo veredito que o programa completo
 em 12. O tempo de subida é a medida mais frágil: num vídeo muito comprimido ele pode sair bem errado.
@@ -44,6 +54,7 @@ python analisar.py meu_video.mp4
 | Opção | Para quê |
 |---|---|
 | `--inicio 12 --fim 20` | analisar só um trecho (em segundos) |
+| `--achar` | só listar as ondas de um vídeo longo, com o trecho de cada uma |
 | `--lentidao 4` | vídeo gravado em câmera lenta 4x; sem isso o tempo da subida sai errado |
 
 Na primeira vez ele baixa os modelos para a pasta `modelos/`.
@@ -72,6 +83,7 @@ python construir_referencia.py pasta_com_clipes --fonte "de onde vieram"
 | Arquivo | O que faz |
 |---|---|
 | `surf/percepcao.py` | acha o surfista e a pose dele (único lugar que conhece o YOLO) |
+| `surf/busca.py` e `surf/surfando.onnx` | acha as ondas num vídeo longo e o modelo que diz se a pessoa está surfando em pé |
 | `surf/onda.py` | mede a distância até a espuma e se a onda já quebrou dos dois lados |
 | `surf/fases.py` | deitado → subindo → em pé, e para onde o rosto aponta |
 | `surf/desfecho.py` | caiu ou seguiu em pé, e por quantos segundos |
@@ -81,5 +93,8 @@ python construir_referencia.py pasta_com_clipes --fonte "de onde vieram"
 | `surf/analise.py` | junta os passos acima, do vídeo ao resultado |
 | `surf/servidor.py` e `tela/index.html` | a tela instalada no computador |
 | `web/`, `surf/pose_onnx.py` e `montar_web.py` | a página que roda sem instalar |
+
+Na página, `motor.js` lê o vídeo e coordena, `modelo.js` roda os modelos e `ponte.py` liga os dois ao Python de `surf/`.
+A tela instalada no computador ainda não acha as ondas; o comando `--achar` acha.
 
 Testes: `python -m pytest tests`
