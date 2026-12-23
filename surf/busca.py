@@ -9,11 +9,11 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from .percepcao import assinatura, mudou_de_cena
+from .percepcao import MENOR_PESSOA, assinatura, mudou_de_cena
 
 MODELO = Path(__file__).with_name("surfando.onnx")
 POR_SEGUNDO = 2.0
-LADO = 960  # maior lado da imagem na busca: com 640 quem esta longe some
+LADO = 800  # maior lado da imagem na busca. 960 acha pouco mais (149 de 166 contra 146) e custa 44% mais; 640 perde (137)
 CONFIANCA = 0.08  # aceita ate deteccao fraca, que e como aparece quem esta longe; quem filtra e a nota de surfando
 RECORTE, FOLGA, MENOR = 128, 1.8, 0.03  # recorte em volta da pessoa: pixels, vezes o tamanho dela, minimo (fracao da imagem)
 TALVEZ, CERTEZA = 0.3, 0.8  # notas para seguir alguem e para contar como surfando
@@ -28,8 +28,10 @@ class Busca:
         self.cenas, self._anterior = [0.0], None
         self._seguindo, self._prontas, self._agora = [], [], 0.0
 
-    def juntar(self, t, pessoas, quadro):
-        """pessoas: [(caixa, nota)]; quadro: a imagem (pode ser uma miniatura), so para perceber cortes de cena."""
+    def juntar(self, t, pessoas, quadro, menor_lado=None):
+        """pessoas: [(caixa, nota)]; quadro: a imagem, so para perceber cortes de cena. Se for uma miniatura, diga em
+        `menor_lado` o menor lado da imagem em que as caixas foram medidas."""
+        self._menor_lado = menor_lado or min(quadro.shape[:2])
         agora = assinatura(quadro)
         if self._anterior is not None and mudou_de_cena(self._anterior, agora):
             self.cenas.append(t)
@@ -67,8 +69,9 @@ class Busca:
             if notas[a:b + 1].mean() < 0.6:
                 continue
             melhor = a + int(np.argmax(notas[a:b + 1]))
+            parte = float(np.percentile([c[3] - c[1] for _, c, _ in s[a:b + 1]], 90)) / self._menor_lado
             self._prontas.append({"cena": cena, "sobe": s[a][0], "fim": s[b][0], "nota": float(np.sort(notas)[-4:].mean()),
-                                  "capa": s[melhor][0], "caixa": s[melhor][1].tolist(), "pessoas": 1})
+                                  "capa": s[melhor][0], "caixa": s[melhor][1].tolist(), "parte": parte, "pessoas": 1})
 
     def ondas(self, acabou=True):
         """As ondas ate agora, em ordem. Antes do fim, so as que ja nao podem mudar."""
@@ -84,6 +87,7 @@ class Busca:
                 if o["cena"] == j["cena"] and (ao_mesmo_tempo or continuacao or pedaco):
                     if o["nota"] > j["nota"]:
                         j.update({k: o[k] for k in ("nota", "capa", "caixa")})
+                    j["parte"] = max(j["parte"], o["parte"])
                     j["pessoas"] += ao_mesmo_tempo
                     j["fim"] = max(j["fim"], o["fim"])
                     break
@@ -99,7 +103,8 @@ class Busca:
         depois = [c for c in self.cenas if c > o["cena"]]
         inicio = max(o["sobe"] - ANTES, o["cena"])
         fim = min([inicio + TRECHO, max(o["fim"] + 1.5, inicio + 3)] + depois[:1])
-        return {**o, "inicio": inicio, "termina": fim, "ja_em_pe": o["sobe"] - o["cena"] < 0.5}
+        return {**o, "inicio": inicio, "termina": fim, "ja_em_pe": o["sobe"] - o["cena"] < 0.5,
+                "pequena": o["parte"] < MENOR_PESSOA}
 
 
 def _tamanho(onda):

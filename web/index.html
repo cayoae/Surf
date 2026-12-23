@@ -106,7 +106,7 @@ th, td { padding: 9px 12px 9px 0; border-bottom: 1px solid var(--linha); vertica
     <div class="lado-a-lado">
       <div>
         <h1>Seu drop, com um surfista experiente por cima</h1>
-        <p class="fraco">Envie um vídeo filmado de lado, até a sessão inteira: as ondas são achadas sozinhas. Em cada uma, você vê se subiu cedo, na hora ou tarde, quanto demorou, para onde olhou, se caiu e o que mudar.</p>
+        <p class="fraco">Envie um vídeo de até 5 minutos, filmado de lado: as ondas são achadas sozinhas. Em cada uma, você vê se subiu cedo, na hora ou tarde, quanto demorou, para onde olhou, se caiu e o que mudar.</p>
       </div>
       <label class="soltar" id="soltar">
         <input type="file" id="arquivo" accept="video/*,.mov,.mp4,.m4v,.webm">
@@ -119,7 +119,7 @@ th, td { padding: 9px 12px 9px 0; border-bottom: 1px solid var(--linha); vertica
     <ul class="dicas">
       <li><b>Filme de lado</b><span class="fraco">Da areia ou da água, com a onda aparecendo.</span></li>
       <li><b>Comece antes</b><span class="fraco">A pessoa ainda deitada na prancha.</span></li>
-      <li><b>Use o zoom</b><span class="fraco">Quanto maior ela aparece, melhor a medida.</span></li>
+      <li><b>Use o zoom</b><span class="fraco">Em pé, a pessoa precisa ocupar pelo menos um décimo da altura da imagem. Menor que isso, não dá para medir o corpo.</span></li>
     </ul>
     <p class="fraco pequeno">A análise roda no seu próprio aparelho. O vídeo não é enviado para lugar nenhum.</p>
   </main>
@@ -135,6 +135,7 @@ th, td { padding: 9px 12px 9px 0; border-bottom: 1px solid var(--linha); vertica
     </div>
     <div id="busca-andamento"><progress id="busca-barra" max="1" aria-labelledby="ondas-titulo"></progress><p class="fraco pequeno" id="busca-resta"></p></div>
     <div class="ondas" id="lista-ondas"></div>
+    <p class="fraco" id="ondas-longe" hidden></p>
   </main>
 
   <main id="preparar" hidden>
@@ -234,6 +235,7 @@ const VEREDITO = { tarde: ["Tarde", "ruim"], cedo: ["Cedo ou longe do pico", "ru
 const ETAPAS = { "procurando o surfista": "Procurando o surfista", "medindo o corpo": "Medindo o corpo", "desenhando o ghost": "Desenhando o ghost" };
 const EXEMPLOS = [["iniciante", "Iniciante na espuma"], ["experiente", "Surfista experiente"], ["pico", "Outro ângulo, no pico"]];
 const LIMITE = 8, FPS = 15;   // segundos reais, quadros por segundo
+const MAXIMO = 5;   // minutos de video que a pagina aceita
 const LONGO = 20;   // a partir de quantos segundos procura as ondas sozinho
 let nome = "", origem = null, arquivo = null, partida = null, atual = null, motor = null, preparo = { fracao: 0, pronto: false }, analisando = false;
 let busca = null;   // a procura das ondas neste video: { ondas, acabou, erro, alvo }
@@ -262,7 +264,7 @@ function ligarMotor() {
     if (data.tipo === "lendo") progresso("Lendo o vídeo", data.fracao, "");
     if (data.tipo === "andamento") andamento(data);
     if (data.tipo === "erro" && data.em === "analisar") falhou("Algo deu errado na análise: " + data.erro);
-    if (data.tipo === "resultado") data.resposta ? resultado(data.resposta) : falhou("Não encontrei nenhum surfista neste trecho. Tente outro trecho, ou um vídeo em que a pessoa apareça maior.");
+    if (data.tipo === "resultado") data.resposta?.relatorio.recusa ? falhou(data.resposta.relatorio.recusa) : data.resposta ? resultado(data.resposta) : falhou("Não encontrei nenhum surfista neste trecho. Em pé, a pessoa precisa ocupar pelo menos um décimo da altura da imagem; menor que isso, o programa não a enxerga. Tente outro trecho, chegue mais perto ou use o zoom.");
   };
 }
 const mostrarPreparo = () => progresso("Preparando o programa", preparo.fracao < 1 ? preparo.fracao : null, "Só na primeira vez: ele baixa uns 160 MB.");
@@ -290,6 +292,11 @@ function abrir(blob, titulo) {
   v.onerror = () => semPrevia(true);
   v.onloadedmetadata = () => {
     if (!v.videoWidth) return semPrevia(true);
+    if (isFinite(v.duration) && v.duration > MAXIMO * 60 + 1) {
+      const recusa = `Este vídeo tem ${relogio(v.duration)} minutos, e o máximo é ${MAXIMO}. O limite existe para a resposta não demorar e o computador não travar. Corte o vídeo no celular e envie só a parte com as ondas.`;
+      v.onerror = null; v.removeAttribute("src"); v.load();
+      return falhou(recusa);
+    }
     $("achar").hidden = !(isFinite(v.duration) && v.duration > LIMITE);
     if (isFinite(v.duration)) $("fim").value = Math.min(v.duration, LIMITE).toFixed(1);
     trecho();
@@ -339,7 +346,7 @@ function largarBusca() {
 const botoesVoltar = () => document.querySelectorAll(".voltar-ondas").forEach(b => b.hidden = !busca);
 function procurar() {
   if (preparo.erro) return falhou(preparo.erro);
-  if (!busca) { busca = { ondas: [], acabou: false }; motor.postMessage({ procurar: { arquivo, reserva: reserva() } }); botoesVoltar(); }
+  if (!busca) { busca = { ondas: [], longe: 0, acabou: false }; motor.postMessage({ procurar: { arquivo, reserva: reserva() } }); botoesVoltar(); }
   mostrar("ondas"); mostrarBusca();
 }
 function verOndas() { mostrar("ondas"); mostrarBusca(); }
@@ -348,8 +355,10 @@ function mostrarBusca() {
   const n = busca.ondas.length, achei = n === 1 ? "Achei 1 onda" : `Achei ${n} ondas`, { fracao = 0, segundos = 0, ate = 0 } = busca.andamento || {};
   $("ondas-titulo").textContent = busca.acabou ? (n ? achei : "Não achei nenhuma onda") : n ? achei + " até agora" : "Procurando as ondas";
   $("ondas-texto").textContent = busca.erro ? `A procura parou antes do fim (${busca.erro}). Você pode marcar o trecho à mão.`
-    : busca.acabou && !n ? "Quem aparece muito longe pode passar sem ser visto. Você pode marcar o trecho à mão."
+    : busca.acabou && !n ? "O motivo mais comum é a pessoa aparecer pequena demais: em pé, ela precisa ocupar pelo menos um décimo da altura da imagem. Se ela é maior que isso, marque o trecho à mão."
     : n ? "Escolha uma para analisar. Se faltou alguma, marque à mão." : "Elas vão aparecendo aqui. Pode analisar a primeira sem esperar o fim.";
+  $("ondas-longe").hidden = !busca.longe;
+  $("ondas-longe").textContent = `${n ? "Mais " : ""}${busca.longe} ${busca.longe === 1 ? "onda ficou" : "ondas ficaram"} de fora: a pessoa aparece pequena demais, com menos de um décimo da altura da imagem. De tão longe não dá para medir o corpo. Filme mais perto ou use o zoom.`;
   $("busca-andamento").hidden = $("parar-busca").hidden = busca.acabou;
   if (busca.acabou) return;
   const espera = !preparo.pronto;
@@ -360,8 +369,9 @@ function mostrarBusca() {
   $("busca-resta").textContent = espera ? "Preparando o programa. Só na primeira vez: ele baixa uns 160 MB." : `Já olhei até ${relogio(ate)} de ${relogio($("previa").duration)}.${resta}`;
 }
 function novaOnda({ i, onda, imagem }) {
+  if (onda.pequena) { busca.longe++; return mostrarBusca(); }
   const url = imagem && URL.createObjectURL(imagem), caixa = el("div", "", "onda"), ver = el("button", "", "ver"), ajustar = el("button", "Ajustar o trecho", "ajustar");
-  busca.ondas[i] = { ...onda, url };
+  busca.ondas.push({ ...onda, url });
   if (url) { const img = document.createElement("img"); img.src = url; img.alt = ""; ver.append(img); } else ver.append(el("div", "", "sem-imagem"));
   const dura = Math.max(1, Math.round(onda.fim - onda.sobe));
   ver.append(el("span", relogio(onda.sobe), "quando"), el("span", `${dura} s em pé${onda.pessoas > 1 ? ", mais de uma pessoa" : ""}${onda.ja_em_pe ? ". A subida pode não aparecer" : ""}`, "fraco pequeno"));

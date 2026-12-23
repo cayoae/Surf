@@ -97,3 +97,27 @@ def test_alvo_escolhe_a_pessoa_da_onda_clicada():
     caixas[5:15] = (100, 100, 150, 200)
     t = Trilha(caixas, np.zeros((20, 17, 3)), 15.0, (1280, 720))
     assert _e_o_alvo(t, 10, (105, 105, 150, 200)) and not _e_o_alvo(t, 10, (600, 100, 650, 200))
+
+
+def test_pessoa_pequena_e_separada_das_outras():
+    b = B.Busca()
+    for i in range(60):
+        t = i / B.POR_SEGUNDO
+        b.juntar(t, surfa(t, 5, 10, altura=150) + surfa(t, 18, 23, altura=50), MAR, menor_lado=720)
+    assert [(round(o["parte"], 2), o["pequena"]) for o in b.ondas()] == [(0.21, False), (0.07, True)]
+
+
+def test_analise_recusa_pessoa_pequena_antes_da_parte_demorada():
+    from surf.analise import analisar_quadros
+    from surf.percepcao import PessoaPequena, resolver
+
+    class Detector:
+        def buscar(self, imagem):
+            return [(np.array([300, 300, 320, 340], np.float32), np.zeros((17, 3), np.float32))]
+
+        def pose(self, recorte):
+            raise AssertionError("nao devia chegar aqui")
+
+    with pytest.raises(PessoaPequena) as e:
+        resolver(analisar_quadros([np.full((720, 1280, 3), 90, np.uint8)] * 30, 15.0), Detector())
+    assert round(e.value.parte, 3) == round(40 / 720, 3)

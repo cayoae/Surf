@@ -215,6 +215,7 @@ def test_pose_no_navegador_volta_para_a_imagem():
 
     entrada, volta = preparar(np.zeros((360, 640, 3), np.uint8), 448)
     assert entrada.shape == (1, 3, 448, 448) and entrada[0, 0, 0, 0] == np.float32(114 / 255) and entrada[0, 0, 224, 224] == 0
+    assert preparar(np.zeros((360, 640, 3), np.uint8), 640, inteira=True)[0].shape == (1, 3, 384, 640)
     escala, x, y, *_ = volta
     pessoa = np.zeros(56, np.float32)
     pessoa[:5] = 100 * escala + x, 200 * escala + y, 40 * escala, 80 * escala, 0.9

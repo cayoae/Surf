@@ -15,7 +15,8 @@ from pathlib import Path
 from flask import Flask, abort, cli, jsonify, request, send_file
 
 from .analise import processar
-from .percepcao import DetectorYolo
+from .percepcao import DetectorYolo, PessoaPequena
+from .relatorio import pessoa_pequena
 from .video import ffmpeg
 
 TELA = Path(__file__).parent.parent / "tela" / "index.html"
@@ -99,8 +100,11 @@ class Fila:
             avisar("preparando o programa", 0.0)
             self.detector = DetectorYolo(self.modelos)
         info = self.ler(id_)
-        resultado = processar(self.arquivo(id_, "trecho.mp4"), self.detector, self.arquivo(id_, "resultado.mp4"),
-                              lentidao=info["lentidao"], avisar=avisar)
+        try:
+            resultado = processar(self.arquivo(id_, "trecho.mp4"), self.detector, self.arquivo(id_, "resultado.mp4"),
+                                  lentidao=info["lentidao"], avisar=avisar)
+        except PessoaPequena as e:
+            return self.mudar(id_, estado="erro", erro=pessoa_pequena(e.parte))
         if resultado is None:
             self.mudar(id_, estado="erro", erro=SEM_SURFISTA)
         else:

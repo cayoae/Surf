@@ -23,9 +23,9 @@ Num vídeo de mais de 20 segundos a página procura sozinha os momentos em que a
 aparecendo com a hora e uma imagem; um clique analisa a escolhida, mesmo antes de a procura acabar. **Ajustar o trecho**
 abre a marcação já preenchida, e **Marcar à mão** continua como antes.
 
-Em 25 vídeos que não entraram no ajuste (80 minutos), ele achou 309 de 393 ondas e deu 15 alarmes falsos. Quem ocupa
-menos de um décimo da altura da imagem passa na maioria das vezes sem ser visto (16 achadas de 45): use o
-zoom. Os números completos estão no `Roadmap.md`.
+Em 25 vídeos que não entraram no ajuste (80 minutos), ele achou 289 das 346 ondas em que a pessoa tinha o tamanho mínimo e
+deu 14 alarmes falsos em 321 indicações. Um vídeo de 5 minutos leva cerca de 1 minuto e 40 segundos num computador de 4
+núcleos sem placa de vídeo. Os números completos estão no `Roadmap.md`.
 
 Para caber no navegador ela usa um modelo de pose menor. Em 14 take-offs, deu o mesmo veredito que o programa completo
 em 12. O tempo de subida é a medida mais frágil: num vídeo muito comprimido ele pode sair bem errado.
@@ -63,7 +63,9 @@ Na primeira vez ele baixa os modelos para a pasta `modelos/`.
 
 - Câmera de lado, na areia ou na água, com a onda inteira aparecendo.
 - Começar **antes** de a pessoa subir na prancha e ir até ela cair ou sair da onda.
-- Celular com zoom ajuda: o surfista precisa ter pelo menos uns 40 pixels de altura.
+- **No máximo 5 minutos** na página, para a resposta não demorar nem travar o computador. Vídeo maior: corte antes no celular.
+- **A pessoa em pé precisa ocupar pelo menos um décimo da altura da imagem.** Menor que isso o corpo tem poucos pontos na
+  imagem e as medidas viram chute, então o programa recusa e explica. Chegue mais perto ou use o zoom.
 
 Quando o vídeo não permite medir algo, o programa diz que não sabe em vez de chutar.
 

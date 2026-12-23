@@ -17,7 +17,7 @@ from pathlib import Path
 
 from surf import referencia
 from surf.analise import analisar_video
-from surf.percepcao import DetectorYolo
+from surf.percepcao import DetectorYolo, PessoaPequena
 
 
 def lentidao_do_nome(nome):
@@ -51,7 +51,11 @@ def main():
     detector = DetectorYolo(a.modelos)
     analises = []
     for video in sorted(a.pasta.glob("*.mp4")):
-        analise = analisar_video(video, detector, lentidao=lentidao_do_nome(video.stem))
+        try:
+            analise = analisar_video(video, detector, lentidao=lentidao_do_nome(video.stem))
+        except PessoaPequena as e:
+            print(video.name, e)
+            continue
         print(video.name, "ok" if analise and analise.fases.em_pe is not None else "sem take-off visivel")
         if analise:
             analises.append((video.stem, analise))

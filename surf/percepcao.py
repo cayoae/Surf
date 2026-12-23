@@ -21,7 +21,16 @@ LADO_BUSCA = 640  # imagem inteira, so para achar o surfista
 LADO_RECORTE = 448  # recorte ampliado em volta dele, para a pose
 MAX_LACUNA = 6  # quadros seguidos sem ver o surfista antes de desistir dele
 LOTE = 12  # quantas deteccoes pedir por vez; o navegador divide o lote entre os nucleos
+MENOR_PESSOA = 0.10  # altura da pessoa em pe, em partes do menor lado da imagem; abaixo disso as medidas viram chute
 FPS_ANALISE = 15.0  # um pop-up dura cerca de 1 s; mais que isso so gasta tempo
+
+
+class PessoaPequena(Exception):
+    """O surfista foi achado, mas aparece pequeno demais para medir. `parte`: quanto ele ocupa do menor lado da imagem."""
+
+    def __init__(self, parte):
+        super().__init__(f"A pessoa ocupa {parte:.0%} da imagem; o minimo e {MENOR_PESSOA:.0%}.")
+        self.parte = parte
 
 
 @dataclass
@@ -266,6 +275,9 @@ def acompanhar(quadros, fps, avisar=lambda etapa, fracao: None, alvo=None):
     if alvo is not None:
         candidatas = [c for c in candidatas if _e_o_alvo(c, *alvo)] or candidatas
     principal = max(candidatas, key=_interesse)
+    parte = float(np.nanpercentile(principal.caixas[:, 3] - principal.caixas[:, 1], 90)) / min(altura, largura)
+    if parte < MENOR_PESSOA:  # avisa antes da etapa demorada
+        raise PessoaPequena(parte)
     yield from _completar(principal, quadros, lambda f: avisar("medindo o corpo", 0.25 + 0.75 * f))
     return principal
 

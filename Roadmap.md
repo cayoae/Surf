@@ -44,38 +44,51 @@ Medido em 25 videos (80 minutos) que nao entraram no ajuste. As ondas foram anot
 por agentes de IA olhando os quadros, nao por gente. So conta como achada a onda em que o trecho oferecido inclui a subida
 (ou, se a pessoa ja aparece em pe, a pessoa em pe).
 
-| Videos | Subida visivel | Ja em pe | Alarmes falsos | Repetidas |
-|---|---|---|---|---|
-| Sessao numa praia, 16 min | 70 de 85 | 61 de 69 | 0 de 105 | 2 |
-| 18 videos variados, 47 min | 39 de 57 | 128 de 151 | 12 de 209 | 44 |
-| 6 videos de praia, filmados de longe | 2 de 13 | 9 de 18 | 3 de 15 | 2 |
-| **Total** | **111 de 155** | **198 de 238** | **15 de 329** | **48** |
+| | Resultado |
+|---|---|
+| Subida visivel | 109 de 155 |
+| Ja aparece em pe | 194 de 238 |
+| Alarmes falsos | 14 de 321 indicacoes |
+| Mesma onda oferecida duas vezes | 48 |
 
 | Altura da pessoa na imagem | Ondas achadas |
 |---|---|
-| ate 6% | 5 de 25 |
-| 6 a 10% | 11 de 20 |
-| 10 a 15% | 35 de 53 |
-| 15 a 25% | 149 de 171 |
-| mais de 25% | 109 de 122 |
+| ate 10% (recusadas, veja os limites) | 14 de 45 |
+| 10 a 15% | 31 de 53 |
+| 15 a 25% | 150 de 171 |
+| mais de 25% | 108 de 122 |
+| **De 10% para cima** | **289 de 346** |
 
-- O instante em que a pessoa sobe erra 0,5 s no meio e ate 1,4 s em 90% dos casos; por isso o trecho comeca 2,5 s antes.
-- "Repetida" e a mesma onda oferecida duas vezes.
-- Os 15 alarmes falsos, vistos um a um: gente andando na areia com a prancha, gente parada na agua perto da camera (com
+**Limites do produto (pedidos pelo dono do projeto).** Video de ate 5 minutos na pagina. Pessoa em pe com pelo menos 10% da
+altura da imagem (do menor lado, em video em pe): e onde o acerto da procura desaba. O minimo para a *medida do corpo* ser boa
+nao foi medido. Quem fica entre 10 e 15% ainda escapa muito. A recusa custou 1 onda boa em 346.
+
+- O instante em que a pessoa sobe erra 0,5 s no meio e ate 1,2 s em 90% dos casos; por isso o trecho comeca 2,5 s antes.
+- Os alarmes falsos, vistos um a um na versao anterior (15): gente andando na areia com a prancha, gente parada na agua perto da camera (com
   uma foca), windsurf e um caiaque.
-- Os mesmos videos ja tinham sido medidos uma vez com uma versao anterior. Nos 19 primeiros (sem os 6 de longe) ela achou
-  293 de 362 ondas com 16 falsos; esta acha 298 com 12. As mudancas de la para ca foram escolhidas so nos videos de ajuste.
+- Os mesmos videos ja foram medidos com duas versoes anteriores (a ultima achou 309 de 393 com 15 falsos; esta, 303 com 14).
+  Todas as escolhas foram feitas so nos videos de ajuste.
 - Ondas filmadas da propria prancha, sem a pessoa aparecer, ele nao acha (2 de 2 perdidas).
 - Quase tudo e video editado, com cortes. **Falta medir numa gravacao continua, com o celular parado na areia**, que e o
   uso esperado: nao consegui nenhuma com licenca e acesso livres.
 
-Na pagina: o video de 16 minutos (1080p, 537 MB) levou 5 minutos num computador de 4 nucleos sem placa de video, com 1,9 GB
-de memoria no pico. Achou 74 de 85 subidas e 60 de 69 pessoas ja em pe, sem alarme falso (horarios arredondados ao
-segundo). Funcionou tambem com video em pe, video girado e sem o leitor rapido do navegador. Nao testado: video HEVC (o
-padrao do iPhone), Safari, Firefox e gravacoes de mais de 16 minutos.
+Tempo na pagina, num computador de 4 nucleos sem placa de video (depois de o programa abrir, que leva 5 s com os arquivos ja
+baixados):
 
-Como funciona: 2 quadros por segundo, o YOLO26n acha as pessoas e `surf/surfando.onnx` (6 MB, treinado com 44 videos, metade deles sem surfe em pe) da a
-chance de cada uma estar surfando em pe; `surf/busca.py` junta as notas no tempo. Aumentar a imagem nao salvou quem aparece
+| | Antes de achar ondas sozinho | Primeira versao que acha | Agora |
+|---|---|---|---|
+| Analisar um trecho de 8 s (media de 2) | 67 s | 50 s | 45 s |
+| Procurar em 45 s de video (media de 2) | - | 17 s | 14 s |
+| Procurar em 5 min de video | - | 2 min 4 s | 1 min 38 s |
+| Primeira onda na tela, video de 5 min | - | 17 s | 11 s |
+
+A procura e um passo a mais antes da primeira analise. O ganho veio de olhar imagens de 800 pixels em vez de 960 (cabe porque
+quem esta longe saiu do escopo) e de nao gastar conta com as bordas cinza. Memoria: ate 1,9 GB, medido num video de 16 min.
+Funcionou com video em pe, girado e sem o leitor rapido do navegador. Nao testado: video HEVC (o padrao do iPhone), Safari e
+Firefox.
+
+Como funciona: 2 quadros por segundo, o YOLO26n acha as pessoas e `surf/surfando.onnx` (6 MB, treinado com 44
+videos, metade deles sem surfe em pe) da a chance de cada uma estar surfando em pe; `surf/busca.py` junta as notas no tempo. Aumentar a imagem nao salvou quem aparece
 com menos de 6% da altura.
 
 ### Proximos passos

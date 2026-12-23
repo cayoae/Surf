@@ -11,9 +11,9 @@ import argparse
 import json
 from pathlib import Path
 
-from surf import busca, referencia
+from surf import busca, referencia, relatorio
 from surf.analise import processar
-from surf.percepcao import DetectorYolo
+from surf.percepcao import DetectorYolo, PessoaPequena
 
 
 def main():
@@ -31,6 +31,9 @@ def main():
         ondas = busca.procurar(a.video, busca.Olheiro(a.modelos))
         print(f"Ondas encontradas: {len(ondas)}")
         for o in ondas:
+            if o["pequena"]:
+                print(f"– em pé aos {o['sobe']:.1f} s, mas pequena demais na imagem para analisar")
+                continue
             print(f"• em pé de {o['sobe']:.1f} a {o['fim']:.1f} s: --inicio {o['inicio']:.1f} --fim {o['termina']:.1f}")
         return
     if not referencia.ARQUIVO.exists():
@@ -38,7 +41,10 @@ def main():
     pasta = a.saida or a.video.parent
     pasta.mkdir(parents=True, exist_ok=True)
     base = pasta / f"{a.video.stem}_analise"
-    resultado = processar(a.video, DetectorYolo(a.modelos), base.with_suffix(".mp4"), a.inicio, a.fim, a.lentidao)
+    try:
+        resultado = processar(a.video, DetectorYolo(a.modelos), base.with_suffix(".mp4"), a.inicio, a.fim, a.lentidao)
+    except PessoaPequena as e:
+        raise SystemExit(relatorio.pessoa_pequena(e.parte))
     if resultado is None:
         raise SystemExit("Não encontrei nenhum surfista neste vídeo. Tente um trecho em que ele apareça maior.")
     base.with_suffix(".json").write_text(json.dumps(resultado, ensure_ascii=False, indent=2), encoding="utf-8")

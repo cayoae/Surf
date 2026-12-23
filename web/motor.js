@@ -93,7 +93,7 @@ const pedir = (pedido, levar) => new Promise((ok, falha) => {
   distribuir();
 });
 // Chamado pelo Python: devolve a saida do modelo.
-self.rodarModelo = (tipo, entrada, lado) => { entrada = new Float32Array(entrada); return pedir({ tipo, entrada, lado }, [entrada.buffer]); };
+self.rodarModelo = (tipo, entrada, forma) => { entrada = new Float32Array(entrada); return pedir({ tipo, entrada, forma: [...forma] }, [entrada.buffer]); };
 self.avisar = (etapa, fracao) => postMessage({ tipo: "andamento", etapa, fracao });
 
 // Zip minimo, so com arquivos guardados sem compressao.
@@ -163,20 +163,20 @@ async function procurar({ arquivo, reserva }) {
 
   const mostrar = acabou => {
     const ondas = JSON.parse(ponte.ondas(acabou));
-    for (const o of ondas.slice(enviadas)) { const i = enviadas++; mostrando = mostrando.then(() => capa(video, o)).catch(() => null).then(imagem => { if (!esta.parar) postMessage({ tipo: "onda", i, onda: o, imagem }); }); }
+    for (const o of ondas.slice(enviadas)) { const i = enviadas++; mostrando = mostrando.then(() => o.pequena ? null : capa(video, o)).catch(() => null).then(imagem => { if (!esta.parar) postMessage({ tipo: "onda", i, onda: o, imagem }); }); }
   };
   const receber = async () => {
-    const { t, resposta } = emVoo.shift(), r = await resposta;
-    ponte.juntar(t, r.dados, r.mini);
+    const { t, resposta, menor } = emVoo.shift(), r = await resposta;
+    ponte.juntar(t, r.dados, r.mini, menor);
     feitos++;
-    if (feitos % 10 === 0) mostrar(false);
+    if (feitos % 4 === 0) mostrar(false);
     postMessage({ tipo: "procurando", fracao: feitos / n, segundos: (performance.now() - comeco - parado) / 1000, ate: t });
   };
   for await (const { t, imagem } of quadros(video, tempos, 1280)) {
     if (pausa) { const antes = performance.now(); await pausa; parado += performance.now() - antes; }
     if (esta.parar) return;
     const copia = await createImageBitmap(imagem);
-    emVoo.push({ t, resposta: pedir({ imagem: copia, ...regras.olhar }, [copia]) });
+    emVoo.push({ t, menor: Math.min(imagem.width, imagem.height), resposta: pedir({ imagem: copia, ...regras.olhar }, [copia]) });
     if (emVoo.length > ajudantes.length + 2) await receber();
   }
   while (emVoo.length) { if (esta.parar) return; await receber(); }

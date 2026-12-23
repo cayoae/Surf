@@ -11,7 +11,9 @@ from pyodide.ffi import to_js
 
 from surf import busca as _busca
 from surf.analise import analisar_quadros, avaliar
+from surf.percepcao import PessoaPequena
 from surf.pose_onnx import SOBREPOSICAO, interpretar, preparar
+from surf.relatorio import pessoa_pequena
 
 quadros = []
 busca = None
@@ -32,10 +34,10 @@ def comecar_busca():
     return json.dumps(dict(por_segundo=_busca.POR_SEGUNDO, olhar=olhar))
 
 
-def juntar(t, dados, mini):
+def juntar(t, dados, mini, menor_lado):
     pessoas = np.asarray(dados.to_py(), np.float32).reshape(-1, 6)  # caixa, confianca, nota
     quadro = cv2.cvtColor(np.asarray(mini.to_py(), np.uint8).reshape(90, 160, 4), cv2.COLOR_RGBA2BGR)
-    busca.juntar(t, [(p[:4], p[5]) for p in pessoas], quadro)
+    busca.juntar(t, [(p[:4], p[5]) for p in pessoas], quadro, menor_lado)
 
 
 def ondas(acabou):
@@ -43,8 +45,8 @@ def ondas(acabou):
 
 
 async def _detectar(tipo, imagem, lado):
-    entrada, volta = preparar(imagem, lado)
-    r = await rodarModelo(tipo, to_js(entrada.ravel()), lado)
+    entrada, volta = preparar(imagem, lado, tipo == "buscar")
+    r = await rodarModelo(tipo, to_js(entrada.ravel()), to_js(entrada.shape))
     return interpretar(np.asarray(r.dados.to_py(), np.float32).reshape(tuple(r.forma.to_py())), volta)
 
 
@@ -60,6 +62,8 @@ async def analisar(fps, lados, alvo=None):
         except StopIteration as fim:
             analise = fim.value
             break
+        except PessoaPequena as e:
+            return to_js([json.dumps({"recusa": pessoa_pequena(e.parte)}), []])
         respostas = await asyncio.gather(*(_detectar(tipo, imagem, lados[tipo]) for tipo, imagem in pedidos))
     if analise is None:
         return None

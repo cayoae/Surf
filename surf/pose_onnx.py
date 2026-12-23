@@ -5,15 +5,16 @@ import numpy as np
 CONFIANCA, SOBREPOSICAO = 0.2, 0.7  # os mesmos valores do DetectorYolo
 
 
-def preparar(imagem, lado):
-    """Encaixa a imagem num quadrado cinza. Devolve (entrada do modelo, como voltar para a imagem)."""
+def preparar(imagem, lado, inteira=False):
+    """Encaixa a imagem num quadrado cinza; `inteira` corta a sobra do quadrado, que so gasta tempo. Devolve (entrada do modelo, como voltar para a imagem)."""
     alt, larg = imagem.shape[:2]
     escala = min(lado / alt, lado / larg)
     nova_larg, nova_alt = round(larg * escala), round(alt * escala)
     if (nova_larg, nova_alt) != (larg, alt):
         imagem = cv2.resize(imagem, (nova_larg, nova_alt), interpolation=cv2.INTER_LINEAR)
-    x, y = round((lado - nova_larg) / 2 - 0.1), round((lado - nova_alt) / 2 - 0.1)
-    quadrado = np.full((lado, lado, 3), 114, np.uint8)
+    fundo_alt, fundo_larg = (-(-v // 32) * 32 if inteira else lado for v in (nova_alt, nova_larg))  # multiplos de 32
+    x, y = round((fundo_larg - nova_larg) / 2 - 0.1), round((fundo_alt - nova_alt) / 2 - 0.1)
+    quadrado = np.full((fundo_alt, fundo_larg, 3), 114, np.uint8)
     quadrado[y:y + nova_alt, x:x + nova_larg] = imagem
     entrada = quadrado[:, :, ::-1].transpose(2, 0, 1)[None].astype(np.float32) / 255
     return np.ascontiguousarray(entrada), (escala, x, y, larg, alt)

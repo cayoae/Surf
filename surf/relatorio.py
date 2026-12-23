@@ -1,4 +1,5 @@
 """Transforma medidas em respostas curtas, e diz quando o video nao permite responder."""
+from .percepcao import MENOR_PESSOA
 from .referencia import TEMPO_PLAUSIVEL
 
 DICAS = {
@@ -26,6 +27,11 @@ MOMENTOS = {
 
 def _n(x):
     return f"{x:.1f}".replace(".", ",")
+
+
+def pessoa_pequena(parte):
+    return (f"A pessoa está longe demais: ela ocupa {100 * parte:.0f}% da altura da imagem, e o mínimo é {100 * MENOR_PESSOA:.0f}%. "
+            "Menor que isso, o programa não enxerga o corpo direito e a resposta seria um chute. Filme mais perto ou use o zoom.")
 
 
 def frase_do_desfecho(desfecho):

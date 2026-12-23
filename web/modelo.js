@@ -72,7 +72,7 @@ self.onmessage = async ({ data }) => {
       const r = await olhar(data);
       return postMessage({ id: data.id, ...r }, [r.dados.buffer, r.mini.buffer]);
     }
-    const { id, tipo, entrada, lado } = data, saida = await rodar(tipo, entrada, [1, 3, lado, lado]), dados = saida.data.slice();
+    const { id, tipo, entrada, forma } = data, saida = await rodar(tipo, entrada, forma), dados = saida.data.slice();
     postMessage({ id, dados, forma: saida.dims }, [dados.buffer]);
   } catch (e) {
     postMessage({ id: data.id, erro: String(e?.message || e) });

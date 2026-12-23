@@ -33,24 +33,31 @@ def medir_trecho(quadros, trilha):
 
 def analisar_quadros(quadros, fps, avisar=lambda etapa, fracao: None, alvo=None):
     """Gerador (veja percepcao.resolver): analisa a cena em que o take-off aparece melhor. None = sem surfista.
+    PessoaPequena = achou, mas longe demais.
 
     alvo: (segundo, caixa) da pessoa que interessa, vinda da busca.
     """
     cortes = percepcao.cortes_de_cena(quadros)
     if alvo is not None:
         alvo = int(alvo[0] * fps), alvo[1]
-    analises = []
+    analises, pequena = [], None
     for a, b in zip(cortes, cortes[1:]):
         if b - a < 0.8 * fps:
             continue
         na_cena = alvo is not None and a <= alvo[0] < b
-        trilha = yield from percepcao.acompanhar(
-            quadros[a:b], fps, lambda etapa, f, a=a, b=b: avisar(etapa, (a + f * (b - a)) / len(quadros)),
-            (alvo[0] - a, alvo[1]) if na_cena else None
-        )
+        try:
+            trilha = yield from percepcao.acompanhar(
+                quadros[a:b], fps, lambda etapa, f, a=a, b=b: avisar(etapa, (a + f * (b - a)) / len(quadros)),
+                (alvo[0] - a, alvo[1]) if na_cena else None
+            )
+        except percepcao.PessoaPequena as e:
+            pequena = e
+            continue
         if trilha is not None:
             analises.append(medir_trecho(quadros[a:b], trilha))
     if not analises:
+        if pequena:
+            raise pequena
         return None
     return max(analises, key=lambda x: (x.fases.em_pe is not None, x.fases.inicio_subida is not None, x.trilha.visivel.sum()))
 
