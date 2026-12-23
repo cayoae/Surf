@@ -69,6 +69,11 @@ por agentes de IA olhando os quadros, nao por gente. So conta como achada a onda
 - Quase tudo e video editado, com cortes. **Falta medir numa gravacao continua, com o celular parado na areia**, que e o
   uso esperado: nao consegui nenhuma com licenca e acesso livres.
 
+Na pagina: o video de 16 minutos (1080p, 537 MB) levou 5 minutos num computador de 4 nucleos sem placa de video, com 1,9 GB
+de memoria no pico. Achou 74 de 85 subidas e 60 de 69 pessoas ja em pe, sem alarme falso (horarios arredondados ao
+segundo). Funcionou tambem com video em pe, video girado e sem o leitor rapido do navegador. Nao testado: video HEVC (o
+padrao do iPhone), Safari, Firefox e gravacoes de mais de 16 minutos.
+
 Como funciona: 2 quadros por segundo, o YOLO26n acha as pessoas e `surf/surfando.onnx` (6 MB, treinado com 44 videos, metade deles sem surfe em pe) da a
 chance de cada uma estar surfando em pe; `surf/busca.py` junta as notas no tempo. Aumentar a imagem nao salvou quem aparece
 com menos de 6% da altura.
