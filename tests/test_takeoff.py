@@ -191,3 +191,18 @@ def test_camera_lenta_pelo_nome():
     from construir_referencia import lentidao_do_nome
 
     assert [lentidao_do_nome(n) for n in ("medina_5x", "onda_2.5x", "praia1", "4x4")] == [5, 2.5, 1, 1]
+
+
+def test_prefere_ghost_profissional_so_quando_o_angulo_combina(ref):
+    from dataclasses import replace
+
+    base = ref.exemplos[0]
+    alvo = base.poses[base.em_pe]
+    parecido = base.poses + 0
+    parecido[:, [5, 6], 0] += 0.05  # tronco um pouco mais inclinado
+    outro_lado = base.poses + 0
+    outro_lado[:, 5, 0] += 0.6  # ombros abertos: visto de frente
+    ref.exemplos = [base, replace(base, nome="pro_a", poses=parecido, profissional=True)]
+    assert ref.escolher_ghost(alvo)[0].nome == "pro_a"
+    ref.exemplos = [base, replace(base, nome="pro_b", poses=outro_lado, profissional=True)]
+    assert ref.escolher_ghost(alvo)[0].nome == "teste"

@@ -21,6 +21,8 @@ TEMPO_PLAUSIVEL = 1.5  # subida mais longa que isso: camera lenta ou iniciante, 
 # O do tempo foi medido contra 27 clipes anotados a mao; os outros sao estimativas.
 MARGEM = {"tempo_subida": 0.2, "quadril": 0.05, "ombro": 0.05, "dist_espuma": 0.5, "espuma_em_volta": 0.1}
 
+ANGULO_PARECIDO = 0.15  # corpos; acima disso o ghost profissional apareceria visto de outro lado
+
 NOMES = {
     "tempo_subida": "tempo para ficar em pe (s)",
     "quadril": "altura do quadril ao ficar em pe (corpos)",
@@ -67,6 +69,7 @@ class Exemplo:
     em_pe: int
     medidas: dict
     pernas: np.ndarray  # (T,) falso onde as pernas estavam escondidas: o ghost nao as desenha
+    profissional: bool = False
 
     @property
     def lado(self):
@@ -104,7 +107,7 @@ def exemplo_de(nome, trilha, corpo, fases, medidas):
         return None
     # O ghost congela na ultima pose, entao ela precisa ter pernas.
     n = np.flatnonzero(pernas)[-1] + 1
-    return Exemplo(nome, trilha.fps, poses[:n], 0, e - a, medidas, pernas[:n])
+    return Exemplo(nome, trilha.fps, poses[:n], 0, e - a, medidas, pernas[:n], nome.startswith("pro_"))
 
 
 def salvar(medidas, exemplos, fonte, caminho=ARQUIVO):
@@ -114,7 +117,7 @@ def salvar(medidas, exemplos, fonte, caminho=ARQUIVO):
         "exemplos": [
             {
                 "nome": x.nome, "fps": round(x.fps, 3), "inicio": x.inicio, "em_pe": x.em_pe,
-                "medidas": x.medidas, "pernas": x.pernas.astype(int).tolist(), "poses": np.round(x.poses, 3).tolist(),
+                "profissional": x.profissional, "medidas": x.medidas, "pernas": x.pernas.astype(int).tolist(), "poses": np.round(x.poses, 3).tolist(),
             }
             for x in exemplos
         ],
@@ -129,7 +132,7 @@ class Referencia:
         self.medidas = {k: np.array(v, float) for k, v in d["medidas"].items()}
         self.exemplos = [
             Exemplo(x["nome"], x["fps"], np.array(x["poses"]), x["inicio"], x["em_pe"], x["medidas"],
-                    np.array(x["pernas"], bool))
+                    np.array(x["pernas"], bool), x["profissional"])
             for x in d["exemplos"]
         ]
 
@@ -147,7 +150,7 @@ class Referencia:
         return "abaixo" if valor < faixa[0] - margem else "acima" if valor > faixa[1] + margem else "dentro"
 
     def escolher_ghost(self, pose_em_pe):
-        """Exemplo tecnicamente tipico e filmado do lado mais parecido. Devolve (exemplo, espelhar)."""
+        """(exemplo, espelhar): um profissional filmado de um angulo parecido; sem ele, o angulo mais parecido."""
         tipicos = [
             x for x in self.exemplos
             if all(self.comparar(n, x.medidas[n]) in ("dentro", None) for n in ("tempo_subida", "quadril", "ombro"))
@@ -160,5 +163,6 @@ class Referencia:
                 opcoes.append((float(np.linalg.norm(lado - alvo)), len(opcoes), x, espelhar))
         if not opcoes:
             return None
-        _, _, exemplo, espelhar = min(opcoes)
+        profissionais = [o for o in opcoes if o[2].profissional and o[0] <= ANGULO_PARECIDO]
+        _, _, exemplo, espelhar = min(profissionais or opcoes)
         return exemplo, espelhar

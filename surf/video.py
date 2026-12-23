@@ -201,7 +201,8 @@ class Desenhista:
             d.rectangle([x, ALTURA + 102, x + 16, ALTURA + 118], fill=CORES_FASE[fase])
             d.text((x + 24, ALTURA + 98), nome, font=_fonte(19), fill=(200, 210, 220))
             x += 130
-        d.text((x1, ALTURA + 98), "branco = você    verde = surfista experiente", font=_fonte(19), fill=(200, 210, 220),
+        quem = "profissional" if self.exemplo is not None and self.exemplo.profissional else "surfista experiente"
+        d.text((x1, ALTURA + 98), f"branco = você    verde = {quem}", font=_fonte(19), fill=(200, 210, 220),
                anchor="ra")
 
 

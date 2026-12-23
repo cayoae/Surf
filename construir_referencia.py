@@ -5,6 +5,9 @@
 Clipe em camera lenta: termine o nome com quantas vezes ele esta mais lento,
 por exemplo surfista_5x.mp4. Sem isso ele fica de fora, porque o tempo sai errado.
 
+Clipe de profissional: comece o nome com pro_, por exemplo pro_fulano_5x.mp4. Ele
+vira o ghost preferido quando o angulo da camera e parecido.
+
 Guarda so medidas e esqueletos, nunca imagens. Para trocar o "ideal", basta
 rodar com outros clipes, por exemplo escolhidos por um instrutor.
 """
