@@ -28,11 +28,13 @@ def _fonte(tamanho):
 
 
 def _ghost_no_tempo(exemplo, espelhar, segundos):
-    """Pose do exemplo (em corpos) no instante dado desde o inicio da subida."""
+    """(pose em corpos, pontos a desenhar) no instante dado desde o inicio da subida."""
     i = np.clip(segundos * exemplo.fps, 0, len(exemplo.poses) - 1)
     a, b = int(np.floor(i)), int(np.ceil(i))
     pose = exemplo.poses[a] * (1 - (i - a)) + exemplo.poses[b] * (i - a)
-    return pose * np.array([-1, 1]) if espelhar else pose
+    validos = np.ones(17, bool)
+    validos[11 + 2:] = exemplo.pernas[a] and exemplo.pernas[b]  # joelhos e tornozelos
+    return (pose * np.array([-1, 1]) if espelhar else pose), validos
 
 
 def _membros(d, pontos, cor, largura, validos=None):
@@ -50,6 +52,7 @@ class Desenhista:
     def __init__(self, trilha, corpo, fases, onda, referencia, resultado=None):
         self.t, self.f, self.o, self.ref = trilha, fases, onda, referencia
         self.titulo = self._titulo(resultado or {})
+        self.letreiro_na_direita = None  # decidido no primeiro quadro, para nao cobrir a pessoa
         self.tarde = (resultado or {}).get("momento") == "tarde"
         n = len(corpo)
         vis = np.flatnonzero(trilha.visivel)
@@ -109,6 +112,8 @@ class Desenhista:
         # Perto da borda a camera para, em vez de mostrar faixa preta.
         x0 = np.clip(cx - LARGURA / escala / 2, 0, largo - LARGURA / escala)
         y0 = np.clip(base - corpo * 1.9, 0, alto - alt_vista)
+        if self.letreiro_na_direita is None:
+            self.letreiro_na_direita = self._x_mais_a_esquerda(largo, alto) < 0.45 * LARGURA
         m = np.array([[escala, 0, -x0 * escala], [0, escala, -y0 * escala]])
         vista = cv2.warpAffine(imagem, m, (LARGURA, ALTURA), flags=cv2.INTER_CUBIC, borderValue=FUNDO[::-1])
         tela = Image.new("RGB", (LARGURA, ALTURA + RODAPE), FUNDO)
@@ -123,8 +128,8 @@ class Desenhista:
             self._espuma(d, i, para_tela)
             centro = np.array([(self.t.caixas[i, 0] + self.t.caixas[i, 2]) / 2, self.t.caixas[i, 3]])
             if self._ghost_visivel(i):
-                pose = _ghost_no_tempo(self.exemplo, self.espelhar, self.segundos(i))
-                _membros(d, para_tela(centro + pose * [1, -1] * self.corpo[i]), GHOST + (170,), 13)
+                pose, vale = _ghost_no_tempo(self.exemplo, self.espelhar, self.segundos(i))
+                _membros(d, para_tela(centro + pose * [1, -1] * self.corpo[i]), GHOST + (170,), 13, vale)
             p = self.t.pontos[i]
             validos = p[:, 2] > 0.3
             if not self.f.pernas_confiaveis[i]:
@@ -155,15 +160,23 @@ class Desenhista:
         d.text((b[0] + 12 * lado, b[1] + 20), texto, font=_fonte(22), fill=cor + (255,), anchor="la" if lado > 0 else "ra",
                stroke_width=3, stroke_fill=FUNDO + (255,))
 
+    def _x_mais_a_esquerda(self, largo, alto):
+        """Onde o surfista chega mais perto do canto esquerdo da tela, em pixels da tela."""
+        cx, _, corpo = self.camera.T
+        largura_vista = np.minimum(np.minimum(np.maximum(corpo * 3.0, 60), alto) * LARGURA / ALTURA, largo)
+        x0 = np.clip(cx - largura_vista / 2, 0, largo - largura_vista)
+        return float(((cx - x0) / largura_vista * LARGURA).min())
+
     def _cabecalho(self, d):
         if not self.titulo:
             return
         fontes = [_fonte(38 if k == 0 and len(self.titulo) > 1 else 24) for k in range(len(self.titulo))]
         largura = max(d.textlength(t, font=f) for (t, _), f in zip(self.titulo, fontes))
-        d.rounded_rectangle([20, 20, 60 + largura, 36 + sum(f.size + 14 for f in fontes)], 12, fill=FUNDO + (215,))
+        x = LARGURA - largura - 60 if self.letreiro_na_direita else 20
+        d.rounded_rectangle([x, 20, x + 40 + largura, 36 + sum(f.size + 14 for f in fontes)], 12, fill=FUNDO + (215,))
         y = 32
         for (texto, cor), f in zip(self.titulo, fontes):
-            d.text((40, y), texto, font=f, fill=cor + (255,))
+            d.text((x + 20, y), texto, font=f, fill=cor + (255,))
             y += f.size + 14
 
     def _rodape(self, d, i):

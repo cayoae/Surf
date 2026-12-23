@@ -33,12 +33,12 @@ Quando o vídeo não permite medir algo, o programa diz que não sabe em vez de 
 
 ## De onde vem o "ideal"
 
-De `surf/referencia.json`: medidas e esqueletos (sem imagens) de take-offs de surfistas experientes. "Fora do normal"
+De `surf/referencia.json`: medidas e esqueletos (sem imagens) de 97 take-offs, 8 deles de profissionais em piscina de ondas. "Fora do normal"
 quer dizer fora da faixa em que ficam 80% deles. **Ainda não foi validado por um instrutor.** Para trocar o ideal por
-clipes escolhidos por um instrutor:
+outros clipes (se um estiver em câmera lenta 5x, por exemplo, termine o nome dele com `_5x`):
 
 ```bash
-python construir_referencia.py pasta_com_clipes --fonte "clipes escolhidos por Fulano"
+python construir_referencia.py pasta_com_clipes --fonte "de onde vieram"
 ```
 
 ## Como o código está dividido

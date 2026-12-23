@@ -174,3 +174,20 @@ def test_desenha_o_video(ref):
     d = Desenhista(t, corpo, f, o, ref, relatorio.avaliar(R.medir(f, o, FPS), f, ref))
     assert d.titulo[0][0] == "NA HORA"
     assert d.quadro(cena()[0], f.em_pe).shape == (ALTURA + RODAPE, LARGURA, 3)
+
+
+def test_ghost_esconde_pernas_que_o_exemplo_nao_mostrava():
+    from surf.video import _ghost_no_tempo
+
+    t = takeoff()
+    corpo, f = np.full(len(t.caixas), CORPO), dividir(t)
+    f.pernas_confiaveis[f.inicio_subida:f.em_pe] = False
+    ex = R.exemplo_de("x", t, corpo, f, R.medir(f, O.Onda(None, *[np.full(len(corpo), 0.1)] * 3), FPS))
+    assert not _ghost_no_tempo(ex, False, 0.1)[1][13:].any()
+    assert _ghost_no_tempo(ex, False, ex.em_pe / ex.fps + 0.2)[1].all()
+
+
+def test_camera_lenta_pelo_nome():
+    from construir_referencia import lentidao_do_nome
+
+    assert [lentidao_do_nome(n) for n in ("medina_5x", "onda_2.5x", "praia1", "4x4")] == [5, 2.5, 1, 1]

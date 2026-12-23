@@ -66,6 +66,7 @@ class Exemplo:
     inicio: int
     em_pe: int
     medidas: dict
+    pernas: np.ndarray  # (T,) falso onde as pernas estavam escondidas: o ghost nao as desenha
 
     @property
     def lado(self):
@@ -87,16 +88,23 @@ def normalizar(trilha, corpo):
 
 
 def exemplo_de(nome, trilha, corpo, fases, medidas):
-    """Exemplo pronto para virar ghost, ou None se o take-off nao aparece inteiro e limpo."""
+    """Exemplo pronto para virar ghost, ou None se o take-off nao aparece inteiro.
+
+    As pernas quase sempre somem atras dos bracos durante a subida. Tudo bem, desde
+    que aparecam quando a pessoa fica em pe.
+    """
     if fases.inicio_subida is None or fases.em_pe is None:
         return None
     a, e = fases.inicio_subida, fases.em_pe
     b = min(e + int(round(trilha.fps)), len(corpo))
     trecho = slice(a, b)
     poses = normalizar(trilha, corpo)[trecho]
-    if np.isnan(poses).any() or fases.pernas_confiaveis[trecho].mean() < 0.8:
+    pernas = fases.pernas_confiaveis[trecho]
+    if np.isnan(poses).any() or not pernas[e - a] or pernas[e - a:].mean() < 0.8:
         return None
-    return Exemplo(nome, trilha.fps, poses, 0, e - a, medidas)
+    # O ghost congela na ultima pose, entao ela precisa ter pernas.
+    n = np.flatnonzero(pernas)[-1] + 1
+    return Exemplo(nome, trilha.fps, poses[:n], 0, e - a, medidas, pernas[:n])
 
 
 def salvar(medidas, exemplos, fonte, caminho=ARQUIVO):
@@ -106,7 +114,7 @@ def salvar(medidas, exemplos, fonte, caminho=ARQUIVO):
         "exemplos": [
             {
                 "nome": x.nome, "fps": round(x.fps, 3), "inicio": x.inicio, "em_pe": x.em_pe,
-                "medidas": x.medidas, "poses": np.round(x.poses, 3).tolist(),
+                "medidas": x.medidas, "pernas": x.pernas.astype(int).tolist(), "poses": np.round(x.poses, 3).tolist(),
             }
             for x in exemplos
         ],
@@ -120,7 +128,8 @@ class Referencia:
         self.fonte = d["fonte"]
         self.medidas = {k: np.array(v, float) for k, v in d["medidas"].items()}
         self.exemplos = [
-            Exemplo(x["nome"], x["fps"], np.array(x["poses"]), x["inicio"], x["em_pe"], x["medidas"])
+            Exemplo(x["nome"], x["fps"], np.array(x["poses"]), x["inicio"], x["em_pe"], x["medidas"],
+                    np.array(x["pernas"], bool))
             for x in d["exemplos"]
         ]
 

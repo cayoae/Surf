@@ -26,9 +26,11 @@ Comparado com 14 take-offs anotados a mao, que nao foram usados no ajuste:
 - A pose das pernas falha quando a pessoa sobe de frente para a camera. Nesse caso o programa nao da dica de joelho.
 
 ### Proximos passos
-1. [ ] Videos reais de alunos, filmados de lado, incluindo erros (cedo, tarde, longe do pico)
-2. [ ] Um instrutor marcar esses videos: e o que valida, ou corrige, o "ideal"
-3. [ ] Treinar o modelo com essas marcacoes para acertar melhor o inicio da subida
+Sem instrutor por enquanto, o "ideal" vem de profissionais.
+
+1. [ ] Mais take-offs de profissionais, filmados de lado (o video antigo `pro_surfers_drops.mp4`, se aparecer)
+2. [ ] Videos de iniciantes com erros visiveis (cedo, tarde, longe do pico), para testar se o programa percebe
+3. [ ] Acertar melhor o inicio da subida, com mais clipes anotados a mao
 4. [ ] Tela para enviar o video e ver o resultado
 5. [ ] Decidir a licenca do modelo de pose: a do YOLO (AGPL) exige versao paga em produto comercial fechado
 6. [ ] So depois: outras manobras e nivel do surfista
