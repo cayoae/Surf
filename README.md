@@ -9,10 +9,24 @@ Você filma alguém pegando uma onda, **de lado**, e o programa responde três c
 O resultado é um vídeo em câmera lenta com o esqueleto da pessoa (branco), o **ghost** de um surfista
 experiente no mesmo instante (verde) e uma seta até a espuma: verde se a distância é de experiente, vermelha se não.
 
-## Usar
+## Usar a tela no Windows
+
+1. Instale o [Python](https://www.python.org/downloads/) (3.13 ou mais novo). Na instalação, marque **Add python.exe to PATH**.
+2. Baixe o projeto (botão **Code → Download ZIP**), clique com o botão direito no zip e escolha **Extrair tudo**.
+3. Dê dois cliques em **`abrir_tela.bat`**.
+
+A primeira vez demora: baixa uns 360 MB de programas e, na primeira análise, os modelos. Depois abre direto no
+navegador. Escolha o vídeo, marque o trecho da onda e clique em **Analisar**.
+
+Tudo roda no seu computador. Os vídeos e resultados ficam na pasta `videos/` e não vão para a internet. No fim da
+análise a tela pergunta o que **você** achou da subida; a resposta fica em `videos/<id>/info.json` e serve para medir
+quando o programa acerta e quando erra.
+
+No Mac e no Linux: `pip install -r requirements.txt` e `python abrir_tela.py`.
+
+## Usar por comando
 
 ```bash
-pip install -r requirements.txt
 python analisar.py meu_video.mp4
 ```
 
@@ -52,5 +66,7 @@ python construir_referencia.py pasta_com_clipes --fonte "de onde vieram"
 | `surf/referencia.py` | medidas, comparação com os experientes e escolha do ghost |
 | `surf/relatorio.py` | transforma medidas em frases |
 | `surf/video.py` | desenha o vídeo final |
+| `surf/analise.py` | junta os passos acima, do vídeo ao resultado |
+| `surf/servidor.py` e `tela/index.html` | a tela |
 
 Testes: `python -m pytest tests`

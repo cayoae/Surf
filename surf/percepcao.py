@@ -124,7 +124,11 @@ def _carregar_yolo(pesos, lado):
     pesos = Path(pesos)
     convertido = pesos.with_name(f"{pesos.stem}_{lado}_openvino_model")
     if not convertido.exists():
-        Path(YOLO(pesos).export(format="openvino", imgsz=lado, verbose=False)).rename(convertido)
+        exportado = Path(YOLO(pesos).export(format="openvino", imgsz=lado, verbose=False))
+        try:
+            exportado.rename(convertido)
+        except OSError:  # o Windows nao renomeia pasta com arquivo aberto; converte de novo na proxima vez
+            convertido = exportado
     return YOLO(convertido, task="pose")
 
 
@@ -173,7 +177,7 @@ def _pose_no_recorte(detector, quadro, caixa, folga, tamanho=None):
     return melhor
 
 
-def _completar(trilha, detector, quadros):
+def _completar(trilha, detector, quadros, avisar):
     """Refina a pose nos quadros achados e procura o surfista nos que faltam.
 
     Deitado ele e pequeno e baixo, e a busca na imagem inteira costuma perde-lo.
@@ -182,7 +186,8 @@ def _completar(trilha, detector, quadros):
     achados = np.flatnonzero(trilha.visivel)
     maior = np.max(trilha.caixas[:, 2:] - trilha.caixas[:, :2], axis=1)
     tamanho = np.interp(np.arange(len(maior)), achados, maior[achados])
-    for t in achados:
+    for k, t in enumerate(achados):
+        avisar(k / len(quadros))
         novo = _pose_no_recorte(detector, quadros[t], trilha.caixas[t], 2.0)
         if novo is not None:
             trilha.caixas[t], trilha.pontos[t] = novo
@@ -204,9 +209,15 @@ def _completar(trilha, detector, quadros):
                 falhas = 0
 
 
-def acompanhar(quadros, fps, detector):
-    """Devolve a Trilha do surfista que pega a onda neste trecho, ou None."""
-    deteccoes = [detector.buscar(q) for q in quadros]
+def acompanhar(quadros, fps, detector, avisar=lambda etapa, fracao: None):
+    """Devolve a Trilha do surfista que pega a onda neste trecho, ou None.
+
+    avisar(etapa, fracao) e chamado durante o trabalho, com fracao de 0 a 1.
+    """
+    deteccoes = []
+    for t, q in enumerate(quadros):
+        avisar("procurando o surfista", 0.25 * t / len(quadros))
+        deteccoes.append(detector.buscar(q))
     altura, largura = quadros[0].shape[:2]
     candidatas = []
     for ligada in ligar_deteccoes(deteccoes):
@@ -221,7 +232,7 @@ def acompanhar(quadros, fps, detector):
     if not candidatas:
         return None
     principal = max(candidatas, key=_interesse)
-    _completar(principal, detector, quadros)
+    _completar(principal, detector, quadros, lambda f: avisar("medindo o corpo", 0.25 + 0.75 * f))
     return principal
 
 

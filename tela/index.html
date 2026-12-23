@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Surf Analyzer</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23101820'/%3E%3Cpath d='M4 22c6 0 8-12 15-12 5 0 7 4 6 7-3-3-7-2-8 1-1 2 1 4 4 4h7v4H4z' fill='%235ae678'/%3E%3C/svg%3E">
+<style>
+/* As mesmas cores do video de resultado: voce em branco, o ideal em verde. */
+:root {
+  --fundo: #101820; --painel: #18242f; --linha: #2c3c4a; --texto: #f3f7f9; --fraco: #a3b5c3;
+  --verde: #5ae678; --amarelo: #ffbe3c; --azul: #6aa5ea; --vermelho: #ff7466;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+body { background: var(--fundo); color: var(--texto); font: 17px/1.5 system-ui, "Segoe UI", Roboto, sans-serif; }
+a { color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--azul); outline-offset: 2px; }
+.pagina { max-width: 1080px; margin: 0 auto; padding: 0 20px 64px; }
+header { padding: 20px 0; }
+header a { font-weight: 700; text-decoration: none; }
+h1 { font-size: clamp(30px, 5vw, 46px); line-height: 1.1; letter-spacing: -.02em; text-wrap: balance; max-width: 18ch; }
+h2 { font-size: 20px; line-height: 1.3; margin-bottom: 12px; }
+.fraco { color: var(--fraco); }
+.pequeno { font-size: 15px; }
+.lado-a-lado { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: center; margin: 32px 0 56px; }
+.lado-a-lado p { margin-top: 16px; max-width: 42ch; }
+.botao { display: inline-block; text-decoration: none; background: var(--verde); color: #08210f; border: 0; border-radius: 10px; padding: 12px 22px; font-weight: 700; cursor: pointer; }
+.botao:hover { background: #7bef94; }
+.botao:disabled { background: var(--linha); color: var(--fraco); cursor: default; }
+.botao.leve { background: none; color: var(--texto); border: 1px solid var(--linha); font-weight: 500; padding: 9px 16px; }
+.botao.leve:hover { border-color: var(--fraco); }
+.botao.leve[aria-pressed=true] { background: var(--texto); color: var(--fundo); border-color: var(--texto); }
+.soltar { display: grid; place-items: center; align-content: center; gap: 14px; text-align: center; min-height: 270px; padding: 28px; border: 2px dashed #46606f; border-radius: 16px; background: var(--painel); cursor: pointer; }
+.soltar:hover, .soltar.sobre { border-color: var(--verde); }
+.soltar:focus-within { outline: 3px solid var(--azul); outline-offset: 2px; }
+.soltar input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.dicas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; padding: 0; list-style: none; border-top: 1px solid var(--linha); padding-top: 24px; margin-bottom: 56px; }
+.dicas b { display: block; }
+.lista { list-style: none; padding: 0; }
+.lista a { display: flex; gap: 16px; align-items: baseline; padding: 13px 0; border-top: 1px solid var(--linha); text-decoration: none; }
+.lista a:hover .nome { text-decoration: underline; }
+.lista .nome { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bom { color: var(--verde); } .ruim { color: var(--vermelho); }
+video { display: block; width: 100%; border-radius: 12px; background: #000; }
+#previa { max-height: 56vh; }
+#saida { cursor: pointer; }
+#sem-previa { margin-bottom: 20px; }
+input[type=range] { flex: 1 1 100%; accent-color: var(--verde); height: 28px; margin: 0; cursor: pointer; }
+.trilho { position: relative; height: 12px; border-radius: 6px; background: var(--linha); margin: 18px 0 14px; }
+.trilho i { position: absolute; top: 0; bottom: 0; border-radius: 6px; background: var(--amarelo); }
+.trilho b { position: absolute; top: -5px; width: 3px; height: 22px; background: var(--texto); }
+.linha { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: end; }
+.campo { display: grid; gap: 6px; }
+.campo span { font-size: 15px; color: var(--fraco); }
+.campo div { display: flex; gap: 8px; }
+input[type=number], select, textarea { background: var(--painel); border: 1px solid #46606f; border-radius: 10px; padding: 9px 12px; }
+input[type=number] { width: 96px; }
+textarea { width: 100%; min-height: 76px; resize: vertical; }
+.aviso { color: var(--vermelho); margin-top: 16px; }
+.centro { max-width: 560px; margin: 12vh auto 0; }
+progress { width: 100%; height: 14px; margin: 22px 0 10px; appearance: none; border: 0; border-radius: 7px; overflow: hidden; background: var(--linha); }
+progress::-webkit-progress-bar { background: var(--linha); }
+progress::-webkit-progress-value { background: var(--amarelo); transition: width .4s; }
+progress::-moz-progress-bar { background: var(--amarelo); }
+.resultado { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 36px; align-items: start; }
+.controles { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; align-items: center; }
+#veredito { font-size: clamp(30px, 4vw, 42px); line-height: 1.1; letter-spacing: -.02em; max-width: none; }
+.frases { padding: 0; list-style: none; margin: 16px 0 28px; display: grid; gap: 14px; }
+.bloco { border-top: 1px solid var(--linha); padding-top: 20px; margin-top: 28px; }
+table { width: 100%; border-collapse: collapse; font-size: 16px; font-variant-numeric: tabular-nums; }
+th { text-align: left; font-weight: 500; color: var(--fraco); font-size: 15px; }
+th, td { padding: 9px 12px 9px 0; border-bottom: 1px solid var(--linha); vertical-align: top; }
+@media (max-width: 800px) {
+  .lado-a-lado, .resultado { grid-template-columns: minmax(0, 1fr); gap: 28px; margin-top: 16px; }
+  .dicas { grid-template-columns: 1fr; gap: 14px; }
+  .soltar { min-height: 200px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="pagina">
+  <header><a href="#/">Surf Analyzer</a></header>
+
+  <main id="inicio" hidden>
+    <div class="lado-a-lado">
+      <div>
+        <h1>Seu drop, com um surfista experiente por cima</h1>
+        <p class="fraco">Envie um vídeo filmado de lado. Você vê se subiu cedo, na hora ou tarde, quanto demorou e o que mudar.</p>
+      </div>
+      <label class="soltar" id="soltar">
+        <input type="file" id="arquivo" accept="video/*,.mov,.mp4,.m4v,.avi,.mkv">
+        <span class="botao">Escolher vídeo</span>
+        <span class="fraco">ou arraste o arquivo para cá</span>
+      </label>
+    </div>
+    <ul class="dicas">
+      <li><b>Filme de lado</b><span class="fraco">Da areia ou da água, com a onda aparecendo.</span></li>
+      <li><b>Comece antes</b><span class="fraco">A pessoa ainda deitada na prancha.</span></li>
+      <li><b>Use o zoom</b><span class="fraco">Quanto maior ela aparece, melhor a medida.</span></li>
+    </ul>
+    <section id="anteriores" hidden>
+      <h2>Vídeos já analisados</h2>
+      <ul class="lista" id="lista"></ul>
+    </section>
+    <p class="fraco pequeno" style="margin-top:28px">Os vídeos ficam só neste computador.</p>
+  </main>
+
+  <main id="preparar" hidden>
+    <h2>Marque o trecho da onda</h2>
+    <p class="fraco" style="margin-bottom:16px">Do momento em que a pessoa ainda está deitada até um pouco depois de ficar em pé. <span id="limite"></span></p>
+    <video id="previa" controls muted playsinline></video>
+    <p id="sem-previa" class="fraco" hidden>Este navegador não mostra a prévia deste vídeo, mas a análise funciona. Abra o vídeo em outro programa para ver em que segundo a onda começa e escreva abaixo.</p>
+    <div class="trilho" id="trilho"><i></i><b></b></div>
+    <div class="linha">
+      <div class="campo"><span id="r-inicio">Começa (segundos)</span><div>
+        <input type="number" id="ini" min="0" step="0.1" value="0" aria-labelledby="r-inicio">
+        <button class="botao leve so-previa" id="marca-ini">Usar este ponto</button></div></div>
+      <div class="campo"><span id="r-fim">Termina (segundos)</span><div>
+        <input type="number" id="fim" min="0" step="0.1" value="10" aria-labelledby="r-fim">
+        <button class="botao leve so-previa" id="marca-fim">Usar este ponto</button></div></div>
+      <label class="campo"><span>O vídeo está em câmera lenta?</span>
+        <select id="lentidao">
+          <option value="1">Não, velocidade normal</option>
+          <option value="2">Sim, 2 vezes mais lento</option>
+          <option value="4">Sim, 4 vezes mais lento</option>
+          <option value="5">Sim, 5 vezes mais lento</option>
+          <option value="8">Sim, 8 vezes mais lento</option>
+        </select></label>
+    </div>
+    <p class="aviso" id="erro-preparar" role="alert" hidden></p>
+    <div class="controles" style="margin-top:24px">
+      <button class="botao" id="analisar">Analisar</button>
+      <a class="botao leve" href="#/">Escolher outro vídeo</a>
+    </div>
+  </main>
+
+  <main id="andamento" hidden>
+    <div class="centro">
+      <h2 id="etapa" aria-live="polite"></h2>
+      <progress id="barra" max="1" value="0" aria-labelledby="etapa"></progress>
+      <p class="fraco" id="resta"></p>
+    </div>
+  </main>
+
+  <main id="falhou" hidden>
+    <div class="centro">
+      <h2>Não deu para analisar</h2>
+      <p id="motivo" style="margin-bottom:24px"></p>
+      <a class="botao" href="#/">Tentar outro vídeo</a>
+    </div>
+  </main>
+
+  <main id="pronto" hidden>
+    <div class="resultado">
+      <div>
+        <video id="saida" muted loop playsinline></video>
+        <div class="controles">
+          <input type="range" id="posicao" min="0" max="1" step="0.001" value="0" aria-label="Posição no vídeo">
+          <button class="botao leve" id="tocar">Pausar</button>
+          <button class="botao leve" id="volta" aria-label="Voltar um quadro">◀ Quadro</button>
+          <button class="botao leve" id="avanca" aria-label="Avançar um quadro">Quadro ▶</button>
+          <button class="botao leve velocidade" data-v="1">Lento</button>
+          <button class="botao leve velocidade" data-v="0.4">Bem lento</button>
+          <button class="botao leve velocidade" data-v="2">Normal</button>
+          <a class="botao leve" id="baixar">Baixar vídeo</a>
+        </div>
+      </div>
+      <div>
+        <h1 id="veredito"></h1>
+        <ul class="frases" id="frases"></ul>
+        <div id="nao-medido-bloco"><h2>O que este vídeo não deixou medir</h2><ul class="frases fraco" id="nao-medido"></ul></div>
+      </div>
+    </div>
+    <section class="bloco" id="medidas-bloco">
+      <h2>As medidas</h2>
+      <table><thead><tr><th>O que</th><th>Você</th><th>Surfistas experientes</th></tr></thead><tbody id="medidas"></tbody></table>
+    </section>
+    <section class="bloco">
+      <h2>E para você, como foi a subida?</h2>
+      <p class="fraco" style="margin-bottom:14px">Sua resposta fica guardada e serve para corrigir o programa quando ele erra.</p>
+      <div class="controles" id="opinioes">
+        <button class="botao leve" data-o="cedo">Cedo ou longe do pico</button>
+        <button class="botao leve" data-o="na_hora">Na hora</button>
+        <button class="botao leve" data-o="tarde">Tarde</button>
+        <button class="botao leve" data-o="nao_sei">Não sei</button>
+      </div>
+      <div id="detalhe" hidden style="margin-top:16px;max-width:560px">
+        <label class="campo"><span>Quer contar mais? (opcional)</span><textarea id="comentario"></textarea></label>
+        <div class="controles"><button class="botao leve" id="guardar">Guardar comentário</button><span class="fraco" id="guardado" role="status"></span></div>
+      </div>
+    </section>
+    <p style="margin-top:36px"><a class="botao" href="#/">Analisar outro vídeo</a></p>
+  </main>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const TELAS = ["inicio", "preparar", "andamento", "falhou", "pronto"];
+const VEREDITO = { tarde: ["Tarde", "ruim"], cedo: ["Cedo ou longe do pico", "ruim"], na_hora: ["Na hora", "bom"] };
+const ETAPAS = {
+  "na fila": "Esperando a vez", "preparando o programa": "Preparando o programa",
+  "procurando o surfista": "Procurando o surfista", "medindo o corpo": "Medindo o corpo", "desenhando o ghost": "Desenhando o ghost",
+};
+const LIMITE = 15;
+let arquivo = null, endereco = null, espera = null, atual = null, partida = null;
+
+const virgula = (n, casas = 1) => n.toFixed(casas).replace(".", ",");
+const mostrar = nome => { TELAS.forEach(t => $(t).hidden = t !== nome); if (nome !== "pronto") $("saida").pause(); if (nome !== "preparar") $("previa").pause(); window.scrollTo(0, 0); };
+const el = (tag, texto, classe) => { const e = document.createElement(tag); e.textContent = texto; if (classe) e.className = classe; return e; };
+
+async function pedir(caminho, opcoes) {
+  let r;
+  try { r = await fetch(caminho, opcoes); }
+  catch { throw new Error("O programa foi fechado. Abra de novo o arquivo abrir_tela."); }
+  const dados = await r.json();
+  if (!r.ok) throw new Error(dados.erro || "Algo deu errado.");
+  return dados;
+}
+
+/* ---- inicio ---- */
+async function telaInicio() {
+  mostrar("inicio");
+  $("arquivo").value = "";
+  let videos = [];
+  try { videos = await pedir("/api/videos"); } catch {}
+  $("anteriores").hidden = !videos.length;
+  $("lista").replaceChildren(...videos.map(v => {
+    const a = document.createElement("a"), li = document.createElement("li");
+    a.href = "#/v/" + v.id;
+    const [texto, classe] = v.estado === "pronto" ? VEREDITO[v.momento] || ["Sem veredito", "fraco"] : v.estado === "erro" ? ["Não analisado", "fraco"] : ["Analisando", "fraco"];
+    a.append(el("span", v.nome, "nome"), el("span", texto, classe), el("span", new Date(v.enviado).toLocaleDateString("pt-BR"), "fraco pequeno"));
+    li.append(a);
+    return li;
+  }));
+}
+
+function escolher(f) {
+  if (!f) return;
+  arquivo = f;
+  if (endereco) URL.revokeObjectURL(endereco);
+  endereco = URL.createObjectURL(f);
+  const semPrevia = sim => { $("sem-previa").hidden = !sim; $("previa").hidden = $("trilho").hidden = sim; document.querySelectorAll(".so-previa").forEach(b => b.hidden = sim); };
+  semPrevia(false);
+  $("ini").value = 0; $("fim").value = 10; $("lentidao").value = 1; $("erro-preparar").hidden = true;
+  const v = $("previa");
+  v.onerror = () => semPrevia(true);
+  v.onloadedmetadata = () => {
+    if (!v.videoWidth) return semPrevia(true);
+    if (isFinite(v.duration)) $("fim").value = Math.min(v.duration, 10).toFixed(1);
+    trecho();
+  };
+  v.src = endereco;
+  location.hash = "#/preparar";
+  trecho();
+}
+$("arquivo").onchange = e => escolher(e.target.files[0]);
+["dragover", "dragleave", "drop"].forEach(tipo => $("soltar").addEventListener(tipo, e => {
+  e.preventDefault();
+  $("soltar").classList.toggle("sobre", tipo === "dragover");
+  if (tipo === "drop") escolher(e.dataTransfer.files[0]);
+}));
+
+/* ---- preparar ---- */
+function trecho() {
+  const v = $("previa"), a = +$("ini").value, b = +$("fim").value, lento = +$("lentidao").value, total = v.duration;
+  $("limite").textContent = `No máximo ${LIMITE * lento} segundos.`;
+  if (isFinite(total) && total) {
+    const [faixa, agulha] = $("trilho").children;
+    faixa.style.left = 100 * Math.min(a / total, 1) + "%";
+    faixa.style.right = 100 * Math.max(1 - b / total, 0) + "%";
+    agulha.style.left = 100 * v.currentTime / total + "%";
+  }
+  const real = (b - a) / lento;
+  return !(b > a) ? "O fim precisa vir depois do começo."
+    : isFinite(total) && a >= total ? "O começo está depois do fim do vídeo."
+    : real < 1.5 ? "O trecho está curto demais. Inclua a pessoa deitada e depois em pé."
+    : real > LIMITE + .05 ? `O trecho está longo demais. O máximo é ${LIMITE * lento} segundos.` : null;
+}
+["ini", "fim", "lentidao"].forEach(id => $(id).addEventListener("input", () => { trecho(); $("erro-preparar").hidden = true; }));
+$("previa").addEventListener("timeupdate", trecho);
+$("marca-ini").onclick = () => { $("ini").value = $("previa").currentTime.toFixed(1); trecho(); };
+$("marca-fim").onclick = () => { $("fim").value = $("previa").currentTime.toFixed(1); trecho(); };
+
+$("analisar").onclick = () => {
+  const falha = texto => { $("erro-preparar").textContent = texto; $("erro-preparar").hidden = false; };
+  const problema = trecho();
+  if (problema) return falha(problema);
+  const dados = new FormData();
+  dados.append("inicio", $("ini").value); dados.append("fim", $("fim").value); dados.append("lentidao", $("lentidao").value);
+  dados.append("video", arquivo);
+  const envio = new XMLHttpRequest();
+  const voltar = texto => { mostrar("preparar"); falha(texto); };
+  envio.upload.onprogress = e => progresso(e.loaded < e.total ? "Lendo o vídeo" : "Cortando o trecho", null, "");
+  envio.onerror = () => voltar("O programa foi fechado. Abra de novo o arquivo abrir_tela.");
+  envio.onload = () => {
+    let r = {};
+    try { r = JSON.parse(envio.responseText); } catch {}
+    if (envio.status !== 201) return voltar(r.erro || "Algo deu errado ao ler o vídeo.");
+    location.hash = "#/v/" + r.id;
+  };
+  envio.open("POST", "/api/videos");
+  mostrar("andamento"); progresso("Lendo o vídeo", null, "");
+  envio.send(dados);
+};
+
+/* ---- andamento ---- */
+function progresso(etapa, fracao, resta) {
+  if ($("etapa").textContent !== etapa) $("etapa").textContent = etapa;
+  fracao == null ? $("barra").removeAttribute("value") : $("barra").value = fracao;
+  $("resta").textContent = resta;
+}
+
+async function acompanhar(id) {
+  let v;
+  try { v = await pedir("/api/videos/" + id); }
+  catch (e) { return falhou(e.message); }
+  if (location.hash !== "#/v/" + id) return;
+  if (v.estado === "erro") return falhou(v.erro);
+  if (v.estado === "pronto") return resultado(v);
+  mostrar("andamento");
+  let resta = "";
+  if (v.etapa === "preparando o programa") resta = "Na primeira vez isto pode levar alguns minutos, porque baixa os modelos.";
+  if (v.fracao > 0) {
+    partida ??= { quando: Date.now(), fracao: v.fracao };
+    const andou = v.fracao - partida.fracao, segundos = (Date.now() - partida.quando) / 1000;
+    if (andou > .08 && segundos > 3) {
+      const falta = segundos / andou * (1 - v.fracao);
+      resta = falta < 8 ? "Quase lá." : falta < 90 ? `Faltam uns ${Math.ceil(falta / 5) * 5} segundos.` : `Faltam uns ${Math.round(falta / 60)} minutos.`;
+    }
+  }
+  progresso(ETAPAS[v.etapa] || "Analisando", v.fracao > 0 ? v.fracao : null, resta);
+  espera = setTimeout(acompanhar, 700, id);
+}
+
+function falhou(texto) { $("motivo").textContent = texto; mostrar("falhou"); }
+
+/* ---- resultado ---- */
+const MEDIDAS = {
+  tempo_subida: ["Tempo para ficar em pé", n => virgula(n) + " s"],
+  dist_espuma: ["Distância até a espuma", n => n < .05 ? "colada" : virgula(n) + " corpo"],
+  espuma_em_volta: ["Espuma em volta ao começar a subir", n => Math.round(100 * n) + "%"],
+  quadril: ["Quadril em pé, comparado à altura", n => Math.round(100 * n) + "%"],
+  ombro: ["Ombro em pé, comparado à altura", n => Math.round(100 * n) + "%"],
+};
+function resultado(v) {
+  atual = v;
+  const r = v.resultado, [titulo, classe] = VEREDITO[r.momento] || ["Sem veredito", "fraco"];
+  $("veredito").textContent = titulo; $("veredito").className = classe;
+  // A frase do momento repete o titulo antes dos dois-pontos.
+  $("frases").replaceChildren(...r.respostas.map((t, i) => el("li", i === 0 && r.momento ? t.replace(/^[^:]+: (.)/, (_, c) => c.toUpperCase()) : t)));
+  $("nao-medido").replaceChildren(...r.nao_medido.map(t => el("li", t)));
+  $("nao-medido-bloco").hidden = !r.nao_medido.length;
+  const linhas = Object.entries(MEDIDAS).filter(([n]) => r.medidas[n] != null).map(([n, [nome, escrever]]) => {
+    const tr = document.createElement("tr"), fora = ["acima", "abaixo"].includes(r.comparacao[n]), f = r.faixas[n];
+    const curto = x => escrever(x).replace(/ (s|corpo)$/, "");
+    tr.append(el("td", nome), el("td", escrever(r.medidas[n]), fora ? "ruim" : ""), el("td", f ? `${curto(f[0])} a ${escrever(f[1])}` : "", "fraco"));
+    return tr;
+  });
+  $("medidas").replaceChildren(...linhas);
+  $("medidas-bloco").hidden = !linhas.length;
+  marcarOpiniao(v.opiniao?.momento); $("comentario").value = v.opiniao?.comentario || ""; $("guardado").textContent = "";
+  const s = $("saida"), url = `/api/videos/${v.id}/resultado.mp4`;
+  mostrar("pronto");
+  s.src = url; velocidade(1); s.play().catch(() => {});
+  $("baixar").href = url; $("baixar").download = v.nome.replace(/\.[^.]+$/, "") + "_ghost.mp4";
+}
+function velocidade(x) {
+  $("saida").defaultPlaybackRate = $("saida").playbackRate = x;
+  document.querySelectorAll(".velocidade").forEach(b => b.setAttribute("aria-pressed", +b.dataset.v === x));
+}
+document.querySelectorAll(".velocidade").forEach(b => b.onclick = () => velocidade(+b.dataset.v));
+// Anda pelo meio de cada quadro, para nao parar na divisa entre dois.
+const andar = n => { const s = $("saida"), q = atual.resultado.quadros_por_segundo; s.pause(); s.currentTime = Math.min(Math.max((Math.floor(s.currentTime * q + .01) + n + .5) / q, 0), s.duration - .01); };
+const alternar = () => $("saida").paused ? $("saida").play() : $("saida").pause();
+$("tocar").onclick = $("saida").onclick = alternar;
+$("saida").onplay = $("saida").onpause = () => $("tocar").textContent = $("saida").paused ? "Tocar" : "Pausar";
+$("saida").addEventListener("timeupdate", () => { if (!arrastando) $("posicao").value = $("saida").currentTime / $("saida").duration || 0; });
+let arrastando = false;
+$("posicao").oninput = () => { arrastando = true; $("saida").pause(); $("saida").currentTime = $("posicao").value * ($("saida").duration - .01); };
+$("posicao").onchange = () => arrastando = false;
+$("volta").onclick = () => andar(-1);
+$("avanca").onclick = () => andar(1);
+
+function marcarOpiniao(o) {
+  $("opinioes").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.o === o));
+  $("detalhe").hidden = !o;
+}
+async function guardar(momento) {
+  try {
+    atual = await pedir(`/api/videos/${atual.id}/opiniao`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ momento, comentario: $("comentario").value }) });
+    marcarOpiniao(momento); $("guardado").textContent = "Guardado.";
+  } catch (e) { $("detalhe").hidden = false; $("guardado").textContent = e.message; }
+}
+$("opinioes").onclick = e => e.target.dataset.o && guardar(e.target.dataset.o);
+$("guardar").onclick = () => guardar(atual.opiniao.momento);
+
+/* ---- navegacao ---- */
+function ir() {
+  clearTimeout(espera); partida = null;
+  const id = location.hash.match(/^#\/v\/([0-9a-f]{12})$/)?.[1];
+  if (id) return acompanhar(id);
+  if (location.hash === "#/preparar" && arquivo) return mostrar("preparar");
+  telaInicio();
+}
+window.addEventListener("hashchange", ir);
+ir();
+</script>
+</body>
+</html>

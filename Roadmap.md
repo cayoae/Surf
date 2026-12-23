@@ -12,6 +12,7 @@ perto do pico? Como estava o corpo? O README explica como usar.
 - [x] Referencia montada com take-offs reais de surfistas experientes
 - [x] Video com ghost, linha do tempo "Voce x Ideal" e dicas
 - [x] Dizer "nao sei" quando o video nao permite medir
+- [x] Tela para enviar o video, ver o resultado e dizer se o programa acertou (roda no proprio computador)
 
 ### O quanto acerta hoje
 Comparado com 14 take-offs anotados a mao, que nao foram usados no ajuste:
@@ -31,9 +32,10 @@ Sem instrutor por enquanto, o "ideal" vem de profissionais.
 
 1. [x] Profissionais no "ideal": o `pro_surfers_drops.mp4` antigo era "How the World's Best Surfers Pop Up", de Brent
    Rose (youtube.com/watch?v=XYZ46bGfZ08). Oito take-offs dele ja estao na referencia
-2. [ ] Videos de iniciantes com erros visiveis (cedo, tarde, longe do pico), para testar se o programa percebe
+2. [ ] Videos de iniciantes com erros visiveis (cedo, tarde, longe do pico), para testar se o programa percebe. A tela
+   guarda a opiniao de quem envia, que serve de gabarito
 3. [ ] Acertar melhor o inicio da subida, com mais clipes anotados a mao
-4. [ ] Tela para enviar o video e ver o resultado
+4. [ ] Testar o `abrir_tela.bat` num Windows de verdade. Depois, decidir se a tela vai para a internet (exige servidor pago)
 5. [ ] Decidir a licenca do modelo de pose: a do YOLO (AGPL) exige versao paga em produto comercial fechado
 6. [ ] So depois: outras manobras e nivel do surfista
 

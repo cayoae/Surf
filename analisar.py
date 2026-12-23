@@ -11,9 +11,8 @@ import json
 from pathlib import Path
 
 from surf import referencia
-from surf.analise import analisar_video, avaliar
+from surf.analise import processar
 from surf.percepcao import DetectorYolo
-from surf.video import Desenhista, gravar
 
 
 def main():
@@ -26,20 +25,15 @@ def main():
     ap.add_argument("--saida", type=Path, help="pasta de saida (padrao: a do video)")
     a = ap.parse_args()
 
-    analise = analisar_video(a.video, DetectorYolo(a.modelos), a.inicio, a.fim, a.lentidao)
-    if analise is None:
-        raise SystemExit("Não encontrei nenhum surfista neste vídeo. Tente um trecho em que ele apareça maior.")
-    ref = referencia.Referencia() if referencia.ARQUIVO.exists() else None
-    if ref is None:
+    if not referencia.ARQUIVO.exists():
         print("Aviso: sem surf/referencia.json não há ghost nem comparação, só as medidas.")
-    resultado = avaliar(analise, ref)
-
     pasta = a.saida or a.video.parent
     pasta.mkdir(parents=True, exist_ok=True)
     base = pasta / f"{a.video.stem}_analise"
-    gravar(analise.quadros, Desenhista(analise.trilha, analise.corpo, analise.fases, analise.onda, ref, resultado),
-           base.with_suffix(".mp4"))
-    base.with_suffix(".json").write_text(json.dumps(resultado, ensure_ascii=False, indent=2))
+    resultado = processar(a.video, DetectorYolo(a.modelos), base.with_suffix(".mp4"), a.inicio, a.fim, a.lentidao)
+    if resultado is None:
+        raise SystemExit("Não encontrei nenhum surfista neste vídeo. Tente um trecho em que ele apareça maior.")
+    base.with_suffix(".json").write_text(json.dumps(resultado, ensure_ascii=False, indent=2), encoding="utf-8")
     print()
     for linha in resultado["respostas"]:
         print("•", linha)

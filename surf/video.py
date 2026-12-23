@@ -206,15 +206,30 @@ class Desenhista:
                anchor="ra")
 
 
-def gravar(quadros, desenhista, caminho, velocidade=0.5):
-    """Grava em camera lenta (metade da velocidade) para dar tempo de ver."""
+def ffmpeg():
+    """Caminho do ffmpeg: o do sistema ou o que vem com o pacote imageio-ffmpeg (Windows). None = nao ha."""
+    achado = shutil.which("ffmpeg")
+    if achado is None:
+        try:
+            import imageio_ffmpeg
+
+            achado = imageio_ffmpeg.get_ffmpeg_exe()
+        except (ImportError, RuntimeError):
+            pass
+    return achado
+
+
+def gravar(quadros, desenhista, caminho, velocidade, avisar=lambda fracao: None):
+    """velocidade: 0.5 grava na metade da velocidade real."""
     fps = max(desenhista.t.fps * velocidade, 1)
     tamanho = (LARGURA, ALTURA + RODAPE)
-    if shutil.which("ffmpeg"):
-        cmd = ["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{tamanho[0]}x{tamanho[1]}",
+    programa = ffmpeg()
+    if programa:
+        cmd = [programa, "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{tamanho[0]}x{tamanho[1]}",
                "-r", str(fps), "-i", "-", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(caminho)]
         with subprocess.Popen(cmd, stdin=subprocess.PIPE) as p:
             for i, q in enumerate(quadros):
+                avisar(i / len(quadros))
                 p.stdin.write(desenhista.quadro(q, i).tobytes())
         if p.returncode:
             raise RuntimeError("ffmpeg nao conseguiu gravar o video")

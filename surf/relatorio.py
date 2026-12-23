@@ -22,7 +22,8 @@ def _n(x):
 
 
 def avaliar(medidas, fases, referencia):
-    """Devolve {'momento', 'respostas': [...], 'nao_medido': [...], 'medidas', 'comparacao'}."""
+    """Devolve {'momento', 'respostas': [...], 'nao_medido': [...], 'medidas', 'comparacao', 'faixas'}."""
+    faixas = {n: referencia.faixa(n) for n in medidas} if referencia else {}
     comparacao = {n: referencia.comparar(n, v) for n, v in medidas.items()} if referencia else {}
     respostas, faltou = [], []
 
@@ -32,7 +33,7 @@ def avaliar(medidas, fases, referencia):
             else "não vi a pessoa ficar em pé"
         )
         return dict(momento=None, respostas=[], nao_medido=[f"Take-off não avaliado: {motivo}."],
-                    medidas=medidas, comparacao=comparacao)
+                    medidas=medidas, comparacao=comparacao, faixas=faixas)
 
     if comparacao.get("espuma_em_volta") == "acima":
         momento = "tarde"
@@ -56,9 +57,10 @@ def avaliar(medidas, fases, referencia):
             a, b = referencia.faixa(nome)
             respostas.append(dica.format(v=_n(medidas[nome]), a=_n(a), b=_n(b)))
             if nome == "tempo_subida" and medidas[nome] > TEMPO_PLAUSIVEL:
-                respostas[-1] += " (Se o vídeo está em câmera lenta, refaça com --lentidao.)"
+                respostas[-1] += " (Se o vídeo está em câmera lenta, refaça a análise marcando isso.)"
     if medidas["tempo_subida"] is None:
         faltou.append("Tempo da subida: o vídeo não mostra a pessoa deitada antes de subir.")
     if medidas["quadril"] is None:
         faltou.append("Pernas: ficaram escondidas, então não dou dica sobre joelho e quadril.")
-    return dict(momento=momento, respostas=respostas, nao_medido=faltou, medidas=medidas, comparacao=comparacao)
+    return dict(momento=momento, respostas=respostas, nao_medido=faltou, medidas=medidas,
+                comparacao=comparacao, faixas=faixas)

@@ -6,3 +6,5 @@ numpy
 pillow>=10.1
 matplotlib            # so pela fonte com acentos
 pytest
+flask                 # a tela
+imageio-ffmpeg        # grava video que o navegador toca, mesmo sem ffmpeg instalado

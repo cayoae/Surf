@@ -7,6 +7,9 @@ clips_treino/
 modelos/
 *_openvino_model/
 
+# Videos enviados pela tela
+videos/
+
 # Resultados do analisar.py
 *_analise.json
 

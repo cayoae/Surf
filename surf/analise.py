@@ -5,7 +5,7 @@ import numpy as np
 
 from . import fases as _fases
 from . import onda as _onda
-from . import percepcao, referencia, relatorio
+from . import percepcao, referencia, relatorio, video
 
 
 @dataclass
@@ -18,6 +18,9 @@ class Analise:
     medidas: dict
 
 
+VELOCIDADE = 0.5  # o resultado passa na metade da velocidade, para dar tempo de ver
+
+
 def medir_trecho(quadros, trilha):
     corpo = _fases.altura_em_pe(trilha, _fases.zoom_da_camera(quadros, trilha))
     fases = _fases.dividir(trilha, corpo)
@@ -25,7 +28,7 @@ def medir_trecho(quadros, trilha):
     return Analise(quadros, trilha, corpo, fases, onda, referencia.medir(fases, onda, trilha.fps))
 
 
-def analisar_video(caminho, detector, inicio=0.0, fim=None, lentidao=1.0):
+def analisar_video(caminho, detector, inicio=0.0, fim=None, lentidao=1.0, avisar=lambda etapa, fracao: None):
     """Analisa a cena em que o take-off aparece melhor. None = nenhum surfista encontrado."""
     quadros, fps = percepcao.ler_quadros(caminho, inicio, fim, lentidao)
     cortes = percepcao.cortes_de_cena(quadros)
@@ -33,7 +36,9 @@ def analisar_video(caminho, detector, inicio=0.0, fim=None, lentidao=1.0):
     for a, b in zip(cortes, cortes[1:]):
         if b - a < 0.8 * fps:
             continue
-        trilha = percepcao.acompanhar(quadros[a:b], fps, detector)
+        trilha = percepcao.acompanhar(
+            quadros[a:b], fps, detector, lambda etapa, f, a=a, b=b: avisar(etapa, (a + f * (b - a)) / len(quadros))
+        )
         if trilha is not None:
             analises.append(medir_trecho(quadros[a:b], trilha))
     if not analises:
@@ -41,5 +46,13 @@ def analisar_video(caminho, detector, inicio=0.0, fim=None, lentidao=1.0):
     return max(analises, key=lambda x: (x.fases.em_pe is not None, x.fases.inicio_subida is not None, x.trilha.visivel.sum()))
 
 
-def avaliar(analise, ref):
-    return relatorio.avaliar(analise.medidas, analise.fases, ref)
+def processar(caminho, detector, saida, inicio=0.0, fim=None, lentidao=1.0, avisar=lambda etapa, fracao: None):
+    """Analisa o video, grava o resultado com o ghost em `saida` e devolve o relatorio. None = sem surfista."""
+    analise = analisar_video(caminho, detector, inicio, fim, lentidao, lambda etapa, f: avisar(etapa, 0.7 * f))
+    if analise is None:
+        return None
+    ref = referencia.Referencia() if referencia.ARQUIVO.exists() else None
+    resultado = relatorio.avaliar(analise.medidas, analise.fases, ref)
+    desenhista = video.Desenhista(analise.trilha, analise.corpo, analise.fases, analise.onda, ref, resultado)
+    video.gravar(analise.quadros, desenhista, saida, VELOCIDADE, avisar=lambda f: avisar("desenhando o ghost", 0.7 + 0.3 * f))
+    return {**resultado, "quadros_por_segundo": analise.trilha.fps * VELOCIDADE}
