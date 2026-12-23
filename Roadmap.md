@@ -22,13 +22,15 @@ Comparado com 14 take-offs anotados a mao, que nao foram usados no ajuste:
 | Momento em que comeca a subir | 50% |
 
 - A posicao na onda (cedo, na hora, tarde) ainda nao foi medida contra um gabarito. "Cedo" quase nao foi testado: faltam
-  videos de gente que sobe longe do pico.
+  videos de gente que sobe longe do pico. Nos 4 clipes em que o programa disse "cedo" ou "tarde", a distancia medida
+  bate com a imagem; se foi mesmo erro do surfista, ninguem confirmou.
 - A pose das pernas falha quando a pessoa sobe de frente para a camera. Nesse caso o programa nao da dica de joelho.
 
 ### Proximos passos
 Sem instrutor por enquanto, o "ideal" vem de profissionais.
 
-1. [ ] Mais take-offs de profissionais, filmados de lado (o video antigo `pro_surfers_drops.mp4`, se aparecer)
+1. [x] Profissionais no "ideal": o `pro_surfers_drops.mp4` antigo era "How the World's Best Surfers Pop Up", de Brent
+   Rose (youtube.com/watch?v=XYZ46bGfZ08). Oito take-offs dele ja estao na referencia
 2. [ ] Videos de iniciantes com erros visiveis (cedo, tarde, longe do pico), para testar se o programa percebe
 3. [ ] Acertar melhor o inicio da subida, com mais clipes anotados a mao
 4. [ ] Tela para enviar o video e ver o resultado
