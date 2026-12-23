@@ -2,6 +2,7 @@
 import numpy as np
 import pytest
 
+from surf import desfecho as D
 from surf import fases as F
 from surf import onda as O
 from surf import referencia as R
@@ -98,11 +99,12 @@ def ref(tmp_path):
     rng = np.random.default_rng(0)
     medidas = {
         "tempo_subida": rng.uniform(.6, 1.2, 40), "quadril": rng.uniform(.3, .5, 40), "ombro": rng.uniform(.55, .75, 40),
-        "dist_espuma": rng.uniform(0, 1, 40), "espuma_em_volta": rng.uniform(0, .5, 40),
+        "dist_espuma": rng.uniform(0, 1, 40), "espuma_dois_lados": rng.uniform(0, .5, 40),
+        "olhar": rng.uniform(.02, .05, 40),
     }
     t = takeoff(deitado=5)
     f, corpo = dividir(t), np.full(len(t.caixas), CORPO)
-    m = dict(tempo_subida=.8, quadril=.42, ombro=.68, dist_espuma=.5, espuma_em_volta=.2)
+    m = dict(tempo_subida=.8, quadril=.42, ombro=.68, dist_espuma=.5, espuma_dois_lados=.2, olhar=.03)
     ex = R.exemplo_de("teste", t, corpo, f, m)
     R.salvar({k: v.tolist() for k, v in medidas.items()}, [ex], "teste", tmp_path / "r.json")
     return R.Referencia(tmp_path / "r.json")
@@ -110,12 +112,12 @@ def ref(tmp_path):
 
 @pytest.mark.parametrize("espuma,dist,esperado", [(.9, .1, "tarde"), (.1, 3.0, "cedo"), (.1, .5, "na_hora"), (None, None, None)])
 def test_momento_na_onda(ref, espuma, dist, esperado):
-    m = dict(tempo_subida=.8, quadril=.4, ombro=.65, dist_espuma=dist, espuma_em_volta=espuma)
+    m = dict(tempo_subida=.8, quadril=.4, ombro=.65, dist_espuma=dist, espuma_dois_lados=espuma, olhar=None)
     assert relatorio.avaliar(m, dividir(takeoff()), ref)["momento"] == esperado
 
 
 def test_dica_de_perna_so_quando_foi_medida(ref):
-    m = dict(tempo_subida=2.0, quadril=None, ombro=.65, dist_espuma=.5, espuma_em_volta=.1)
+    m = dict(tempo_subida=2.0, quadril=None, ombro=.65, dist_espuma=.5, espuma_dois_lados=.1, olhar=None)
     r = relatorio.avaliar(m, dividir(takeoff()), ref)
     texto = " ".join(r["respostas"])
     assert "2,0 s para ficar em pé" in texto and "joelhos" not in texto
@@ -223,3 +225,105 @@ def test_pose_no_navegador_volta_para_a_imagem():
     assert len(achados) == 1
     np.testing.assert_allclose(achados[0][0], [80, 160, 120, 240], atol=1e-3)
     np.testing.assert_allclose(achados[0][1][0], [100, 170, 0.8], atol=1e-3)
+
+
+def queda(em_pe=30, caido=15, some=0):
+    """Fica em pe, cai deitado e, se `some`, desaparece da imagem no fim."""
+    t = trilha([DEITADO] * 15 + [SUBINDO] * 12 + [EM_PE] * em_pe + [DEITADO] * (caido + some))
+    if some:
+        t.caixas[-some:], t.pontos[-some:] = np.nan, np.nan
+    return t
+
+
+def desfecho(t):
+    return D.medir(t, dividir(t))
+
+
+def test_conta_quanto_tempo_ficou_em_pe_antes_de_cair(ref):
+    d = desfecho(queda())
+    assert d.situacao == "caiu" and d.segundos == pytest.approx(30 / FPS, abs=0.15)
+    f = dividir(queda())
+    m = dict.fromkeys(R.NOMES)
+    assert "caiu" in " ".join(relatorio.avaliar(m, f, ref, d)["respostas"])
+
+
+def test_cair_e_sumir_na_espuma_conta_como_queda():
+    assert desfecho(queda(caido=2, some=20)).situacao == "caiu"
+
+
+def test_em_pe_ate_o_fim_do_video():
+    d = desfecho(takeoff(em_pe=30))
+    assert d.situacao == "em_pe" and not d.desde_o_inicio
+    assert desfecho(trilha([EM_PE] * 30)).desde_o_inicio
+
+
+def test_agachar_um_instante_nao_e_queda():
+    assert desfecho(trilha([DEITADO] * 15 + [SUBINDO] * 12 + [EM_PE] * 20 + [DEITADO] * 4 + [EM_PE] * 20)).situacao == "em_pe"
+
+
+@pytest.mark.parametrize("x,esperado", [(640, "sumiu"), (1265, "saiu")])
+def test_quem_some_em_pe_nao_vira_queda(x, esperado):
+    t = takeoff(em_pe=40)
+    t.caixas[:, [0, 2]] += x - 640
+    t.pontos[..., 0] += x - 640
+    t.caixas[-20:], t.pontos[-20:] = np.nan, np.nan
+    assert desfecho(t).situacao == esperado
+
+
+def test_quem_nao_levanta_nao_tem_tempo_em_pe():
+    t = trilha([DEITADO] * 15 + [SUBINDO] * 12 + [DEITADO] * 15)
+    assert desfecho(t) is None
+
+
+@pytest.mark.parametrize("queda_do_nariz,dica", [(.03, False), (.09, True)])
+def test_avisa_quem_olha_para_baixo(ref, queda_do_nariz, dica):
+    t = takeoff()
+    t.pontos[:, 0, 1] += queda_do_nariz * CORPO
+    f = dividir(t)
+    m = R.medir(f, O.Onda(None, *[np.full(len(t.caixas), 0.1)] * 3), FPS)
+    assert m["olhar"] == pytest.approx(queda_do_nariz, abs=0.005)
+    assert ("olhando para baixo" in " ".join(relatorio.avaliar(m, f, ref)["respostas"])) == dica
+
+
+def test_nao_mede_o_olhar_sem_ver_o_rosto():
+    t = takeoff()
+    t.pontos[:, 0, 2] = 0.1  # de costas: o nariz nao aparece
+    assert np.isnan(dividir(t).olhar).all()
+    pequeno = takeoff()
+    assert np.isnan(F.dividir(pequeno, np.full(len(pequeno.caixas), 60.0)).olhar).all()
+
+
+@pytest.mark.parametrize("x", [150, 640, 1130])
+def test_letreiro_nao_cobre_a_pessoa(ref, x):
+    from surf.video import Desenhista
+
+    t = takeoff()
+    t.caixas[:, [0, 2]] += x - 640
+    t.pontos[..., 0] += x - 640
+    f, corpo = dividir(t), np.full(len(t.caixas), CORPO)
+    o = O.Onda(None, *[np.full(len(corpo), 0.1)] * 3)
+    d = Desenhista(t, corpo, f, o, ref, relatorio.avaliar(R.medir(f, o, FPS), f, ref, D.medir(t, f)))
+    d.quadro(cena()[0], f.em_pe)
+    x0, y0, escala = d._vista(f.em_pe, 1280, 720)
+    pessoa = (t.caixas[f.em_pe] - [x0, y0, x0, y0]) * escala
+    (lx, ly), (largura, altura) = d.canto, d._tamanho_do_letreiro()
+    assert lx + largura <= pessoa[0] or lx >= pessoa[2] or ly + altura <= pessoa[1] or ly >= pessoa[3]
+
+
+def test_tarde_quando_a_onda_quebrou_dos_dois_lados(ref):
+    """Espuma so de um lado e o lugar certo; dos dois, a onda ja passou."""
+    t = trilha([EM_PE] * 5)
+    t.caixas[:, 0], t.caixas[:, 2] = 600, 680
+    corpo = np.full(5, CORPO)
+    um = O.medir_onda(cena((840, 1280)), t, corpo).dois_lados[2]
+    dois = [q.copy() for q in cena((760, 1280))]
+    for q in dois:
+        q[380:560, :540] = 235
+    assert um < 0.05 and O.medir_onda(dois, t, corpo).dois_lados[2] > 0.7
+    assert ref.comparar("espuma_dois_lados", 0.05) == "dentro"
+
+
+def test_video_estourado_nao_vira_tarde():
+    t = trilha([EM_PE] * 5)
+    branco = [np.full((720, 1280, 3), 240, np.uint8)] * 5
+    assert np.isnan(O.medir_onda(branco, t, np.full(5, CORPO)).dois_lados).all()

@@ -341,9 +341,10 @@ function andamento({ etapa, fracao }) {
 const MEDIDAS = {
   tempo_subida: ["Tempo para ficar em pé", n => virgula(n) + " s"],
   dist_espuma: ["Distância até a espuma", n => n < .05 ? "colada" : virgula(n) + " corpo"],
-  espuma_em_volta: ["Espuma em volta ao começar a subir", n => Math.round(100 * n) + "%"],
+  espuma_dois_lados: ["Espuma dos dois lados ao ficar em pé", n => Math.round(100 * n) + "%"],
   quadril: ["Quadril em pé, comparado à altura", n => Math.round(100 * n) + "%"],
   ombro: ["Ombro em pé, comparado à altura", n => Math.round(100 * n) + "%"],
+  olhar: ["Rosto virado para baixo (nariz abaixo da orelha)", n => virgula(100 * n) + "% da altura"],
 };
 async function resultado({ relatorio: r, quadros }) {
   const imagens = await Promise.all(quadros.map(q => createImageBitmap(new Blob([q], { type: "image/jpeg" }))));
@@ -358,7 +359,7 @@ async function resultado({ relatorio: r, quadros }) {
   $("nao-medido-bloco").hidden = !r.nao_medido.length;
   const linhas = Object.entries(MEDIDAS).filter(([n]) => r.medidas[n] != null).map(([n, [rotulo, escrever]]) => {
     const tr = document.createElement("tr"), fora = ["acima", "abaixo"].includes(r.comparacao[n]), f = r.faixas[n];
-    const curto = x => escrever(x).replace(/ (s|corpo)$/, "");
+    const curto = x => escrever(x).replace(/ (s|corpo)$|% da altura$/, "");
     tr.append(el("td", rotulo), el("td", escrever(r.medidas[n]), fora ? "ruim" : ""), el("td", f ? `${curto(f[0])} a ${escrever(f[1])}` : "", "fraco"));
     return tr;
   });

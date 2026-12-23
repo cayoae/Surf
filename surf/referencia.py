@@ -14,12 +14,13 @@ from .percepcao import OMBROS, QUADRIS
 
 ARQUIVO = Path(__file__).parent / "referencia.json"
 JANELA_EM_PE = 0.4  # segundos logo depois de ficar em pe
+JANELA_OLHAR = 0.6
 FAIXA = (10, 90)  # percentis que contam como "dentro do normal"
 
 TEMPO_PLAUSIVEL = 1.5  # subida mais longa que isso: camera lenta ou iniciante, nao serve de ideal
 # Erro das proprias medidas: so conta como fora do normal o que passa da faixa por mais que isso.
 # O do tempo foi medido contra 27 clipes anotados a mao; os outros sao estimativas.
-MARGEM = {"tempo_subida": 0.2, "quadril": 0.05, "ombro": 0.05, "dist_espuma": 0.5, "espuma_em_volta": 0.1}
+MARGEM = {"tempo_subida": 0.2, "quadril": 0.05, "ombro": 0.05, "dist_espuma": 0.5, "espuma_dois_lados": 0.2, "olhar": 0.01}
 
 ANGULO_PARECIDO = 0.15  # corpos; acima disso o ghost profissional apareceria visto de outro lado
 
@@ -28,7 +29,8 @@ NOMES = {
     "quadril": "altura do quadril ao ficar em pe (corpos)",
     "ombro": "altura do ombro ao ficar em pe (corpos)",
     "dist_espuma": "distancia ate a espuma ao ficar em pe (corpos)",
-    "espuma_em_volta": "fracao de espuma em volta no inicio da subida",
+    "espuma_dois_lados": "fracao de espuma no lado que tem menos, ao ficar em pe",
+    "olhar": "quanto o nariz fica abaixo das orelhas ao ficar em pe (corpos)",
 }
 
 
@@ -48,15 +50,17 @@ def medir(fases, onda, fps):
     em_pe = np.where(fases.rotulo == 2, 1.0, np.nan)
     m["quadril"] = _mediana(np.where(fases.pernas_confiaveis, fases.quadril * em_pe, np.nan), e, fim)
     m["ombro"] = _mediana(fases.ombro * em_pe, e, fim)
+    rosto = fases.olhar[e:e + max(3, int(round(JANELA_OLHAR * fps)))]
+    if np.isfinite(rosto).sum() >= 3:
+        m["olhar"] = float(np.nanmedian(rosto))
     perto = np.fmin(onda.dist_esq, onda.dist_dir)
     dist = _mediana(perto, e, fim)
     # Sem espuma a vista nao quer dizer longe do pico: em 11 de 96 take-offs experientes
     # ela estava la, colada no surfista, e a medida nao viu.
     m["dist_espuma"] = dist if dist is not None and np.isfinite(dist) else None
+    m["espuma_dois_lados"] = _mediana(onda.dois_lados, e, fim)
     if fases.inicio_subida is not None:
-        i = fases.inicio_subida
-        m["tempo_subida"] = (e - i) / fps
-        m["espuma_em_volta"] = _mediana(onda.cobertura, i - 1, i + 2)
+        m["tempo_subida"] = (e - fases.inicio_subida) / fps
     return m
 
 

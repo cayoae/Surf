@@ -14,6 +14,9 @@ LIMIAR_ALCANCE = 2.5  # corpos usados para calibrar o que e claro e o que e escu
 PASSO = 0.1  # corpos por coluna do perfil
 LARGURA_MINIMA = 0.8  # espuma mais estreita que isso e respingo da prancha
 SEPARACAO_MINIMA = 38  # diferenca de brilho (0-255) entre espuma e agua
+SEPARACAO_NO_CINZA = 20  # em dia nublado o contraste e menor; so vale se a parte clara nao tiver cor
+COR_DE_ESPUMA = 7  # distancia do cinza em LAB; agua clara de piscina tem uns 10
+AO_LADO = (0.3, 2.0)  # corpos: trecho de cada lado que diz se a onda ja quebrou ali
 EIXO = np.arange(-ALCANCE, ALCANCE + PASSO / 2, PASSO)
 
 
@@ -22,22 +25,24 @@ class Onda:
     perfil: np.ndarray  # (T, len(EIXO)) fracao de espuma em cada distancia; NaN = fora da imagem
     dist_esq: np.ndarray  # (T,) corpos ate a espuma a esquerda; inf = nao ha
     dist_dir: np.ndarray
-    cobertura: np.ndarray  # (T,) fracao de espuma ao redor (+-1 corpo) do surfista
+    dois_lados: np.ndarray  # (T,) fracao de espuma no lado que tem menos: alta = a onda ja quebrou inteira
 
 
 def _mascara_espuma(faixa, ignorar, perto):
-    brilho = cv2.GaussianBlur(cv2.cvtColor(faixa, cv2.COLOR_BGR2LAB)[..., 0], (5, 5), 0)
-    amostra = brilho[:, perto][~ignorar[:, perto]]
+    lab = cv2.GaussianBlur(cv2.cvtColor(faixa, cv2.COLOR_BGR2LAB), (5, 5), 0)
+    brilho = lab[..., 0]
+    vale = ~ignorar[:, perto]
+    amostra = brilho[:, perto][vale]
     if amostra.size < 200:
-        return np.zeros(brilho.shape, bool)
+        return np.full(brilho.shape, np.nan)
     limiar, _ = cv2.threshold(amostra.reshape(-1, 1), 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
     claro, escuro = amostra[amostra > limiar], amostra[amostra <= limiar]
-    if claro.size == 0 or escuro.size == 0:
-        return np.zeros(brilho.shape, bool)
-    if claro.mean() - escuro.mean() < SEPARACAO_MINIMA:
-        # Tudo parecido: ou so agua, ou so espuma. O brilho absoluto decide.
-        return np.full(brilho.shape, bool(amostra.mean() > 190))
-    return brilho > limiar
+    cor = np.hypot(*(lab[:, perto][vale][amostra > limiar][:, 1:].astype(float) - 128).T) if claro.size else np.zeros(1)
+    minimo = SEPARACAO_NO_CINZA if cor.mean() < COR_DE_ESPUMA else SEPARACAO_MINIMA
+    if claro.size == 0 or escuro.size == 0 or claro.mean() - escuro.mean() < minimo:
+        # Tudo parecido: escuro e so agua; claro pode ser espuma ou video estourado, entao nao da para saber.
+        return np.full(brilho.shape, np.nan if amostra.mean() > 190 else 0.0)
+    return (brilho > limiar).astype(float)
 
 
 def _perfil(quadro, x, y_pes, corpo, caixa):
@@ -74,6 +79,13 @@ def _distancia(perfil, lado):
     return achou[0] * PASSO if len(achou) else np.inf
 
 
+def _ao_lado(perfis, eixo):
+    """(T,) fracao de espuma logo ao lado do surfista; NaN se esse lado esta fora da imagem."""
+    trecho = perfis[:, (eixo >= AO_LADO[0]) & (eixo <= AO_LADO[1])]
+    visto = np.isfinite(trecho).sum(1)
+    return np.where(visto >= 1 / PASSO * 0.5, np.nansum(trecho, axis=1) / np.maximum(visto, 1), np.nan)
+
+
 def medir_onda(quadros, trilha, corpo):
     """corpo: (T,) altura em pixels do surfista em pe, estimada em cada quadro."""
     n = len(quadros)
@@ -88,11 +100,10 @@ def medir_onda(quadros, trilha, corpo):
         janela = perfis[max(0, t - r):t + r + 1]
         ok = ~np.isnan(janela).all(0)
         suave[t, ok] = np.nanmedian(janela[:, ok], axis=0)
-    perto = np.abs(EIXO) <= 1
-    cobertura = np.array([np.nanmean(p[perto]) if (~np.isnan(p[perto])).any() else np.nan for p in suave])
+    dois_lados = np.min([_ao_lado(suave, EIXO * lado) for lado in (-1, 1)], axis=0)
     return Onda(
         suave,
         np.array([_distancia(p, -1) for p in suave]),
         np.array([_distancia(p, 1) for p in suave]),
-        cobertura,
+        dois_lados,
     )

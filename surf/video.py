@@ -17,6 +17,8 @@ CORES_FASE = {0: (90, 150, 220), 1: (255, 190, 60), 2: (90, 230, 120)}
 NOMES_FASE = {0: "deitado", 1: "subindo", 2: "em pé"}
 
 
+DESFECHOS = {"caiu": "Em pé por {} s, e caiu", "em_pe": "Em pé até onde o vídeo mostra: {} s", "saiu": "Em pé por {} s, até sair da imagem",
+             "sumiu": "Em pé por {} s, até sumir do vídeo"}
 TITULOS = {"tarde": "TARDE", "cedo": "CEDO OU LONGE DO PICO", "na_hora": "NA HORA"}
 
 
@@ -51,7 +53,7 @@ class Desenhista:
     def __init__(self, trilha, corpo, fases, onda, referencia, resultado=None):
         self.t, self.f, self.o, self.ref = trilha, fases, onda, referencia
         self.titulo = self._titulo(resultado or {})
-        self.letreiro_na_direita = None  # decidido no primeiro quadro, para nao cobrir a pessoa
+        self.canto = None  # do letreiro; decidido no primeiro quadro, para nao cobrir a pessoa
         self.tarde = (resultado or {}).get("momento") == "tarde"
         n = len(corpo)
         vis = np.flatnonzero(trilha.visivel)
@@ -83,6 +85,12 @@ class Desenhista:
             fora = resultado["comparacao"]["tempo_subida"] == "acima"
             texto = f"Subiu em {tempo:.1f} s (experientes: {faixa[0]:.1f} a {faixa[1]:.1f} s)".replace(".", ",")
             linhas.append((texto, FORA if fora else PESSOA))
+        fim = resultado.get("desfecho")
+        if fim:
+            texto = DESFECHOS[fim["situacao"]].format(f"{fim['segundos']:.1f}".replace(".", ","))
+            linhas.append((texto, FORA if fim["situacao"] == "caiu" else PESSOA))
+        if resultado.get("comparacao", {}).get("olhar") == "acima":
+            linhas.append(("Olhando para baixo", FORA))
         return linhas
 
     def _ghost_visivel(self, i):
@@ -104,15 +112,10 @@ class Desenhista:
         return None
 
     def quadro(self, imagem, i):
-        cx, base, corpo = self.camera[i]
         alto, largo = imagem.shape[:2]
-        alt_vista = min(max(corpo * 3.0, 60), alto, largo * ALTURA / LARGURA)
-        escala = ALTURA / alt_vista
-        # Perto da borda a camera para, em vez de mostrar faixa preta.
-        x0 = np.clip(cx - LARGURA / escala / 2, 0, largo - LARGURA / escala)
-        y0 = np.clip(base - corpo * 1.9, 0, alto - alt_vista)
-        if self.letreiro_na_direita is None:
-            self.letreiro_na_direita = self._x_mais_a_esquerda(largo, alto) < 0.45 * LARGURA
+        x0, y0, escala = self._vista(i, largo, alto)
+        if self.canto is None:
+            self.canto = self._canto_livre(largo, alto)
         m = np.array([[escala, 0, -x0 * escala], [0, escala, -y0 * escala]])
         vista = cv2.warpAffine(imagem, m, (LARGURA, ALTURA), flags=cv2.INTER_CUBIC, borderValue=FUNDO[::-1])
         tela = Image.new("RGB", (LARGURA, ALTURA + RODAPE), FUNDO)
@@ -159,22 +162,46 @@ class Desenhista:
         d.text((b[0] + 12 * lado, b[1] + 20), texto, font=_fonte(22), fill=cor + (255,), anchor="la" if lado > 0 else "ra",
                stroke_width=3, stroke_fill=FUNDO + (255,))
 
-    def _x_mais_a_esquerda(self, largo, alto):
-        """Onde o surfista chega mais perto do canto esquerdo da tela, em pixels da tela."""
-        cx, _, corpo = self.camera.T
-        largura_vista = np.minimum(np.minimum(np.maximum(corpo * 3.0, 60), alto) * LARGURA / ALTURA, largo)
-        x0 = np.clip(cx - largura_vista / 2, 0, largo - largura_vista)
-        return float(((cx - x0) / largura_vista * LARGURA).min())
+    def _vista(self, i, largo, alto):
+        """(x0, y0, escala): o pedaco da imagem que aparece na tela no quadro i."""
+        cx, base, corpo = self.camera[i]
+        alt_vista = min(max(corpo * 3.0, 60), alto, largo * ALTURA / LARGURA)
+        escala = ALTURA / alt_vista
+        # Perto da borda a camera para, em vez de mostrar faixa preta.
+        return np.clip(cx - LARGURA / escala / 2, 0, largo - LARGURA / escala), np.clip(base - corpo * 1.9, 0, alto - alt_vista), escala
+
+    def _canto_livre(self, largo, alto):
+        """Canto (x, y) do letreiro que menos cobre a pessoa ao longo do video. Empate: em cima, a esquerda."""
+        largura, altura = self._tamanho_do_letreiro()
+        pessoa = []
+        for i in np.flatnonzero(self.t.visivel):
+            x0, y0, escala = self._vista(i, largo, alto)
+            pessoa.append((self.t.caixas[i] - [x0, y0, x0, y0]) * escala)
+        pessoa = np.array(pessoa)
+
+        def coberto(canto):
+            x, y = canto
+            dx = np.minimum(pessoa[:, 2], x + largura) - np.maximum(pessoa[:, 0], x)
+            dy = np.minimum(pessoa[:, 3], y + altura) - np.maximum(pessoa[:, 1], y)
+            return (np.maximum(dx, 0) * np.maximum(dy, 0)).sum()
+
+        cantos = [(x, y) for y in (20, ALTURA - 20 - altura) for x in (20, LARGURA - 20 - largura)]
+        return min(cantos, key=coberto) if len(pessoa) else cantos[0]
+
+    def _fontes_do_letreiro(self):
+        return [_fonte(38 if k == 0 and len(self.titulo) > 1 else 24) for k in range(len(self.titulo))]
+
+    def _tamanho_do_letreiro(self):
+        fontes = self._fontes_do_letreiro()
+        return 40 + max((f.getlength(t) for (t, _), f in zip(self.titulo, fontes)), default=0), 16 + sum(f.size + 14 for f in fontes)
 
     def _cabecalho(self, d):
         if not self.titulo:
             return
-        fontes = [_fonte(38 if k == 0 and len(self.titulo) > 1 else 24) for k in range(len(self.titulo))]
-        largura = max(d.textlength(t, font=f) for (t, _), f in zip(self.titulo, fontes))
-        x = LARGURA - largura - 60 if self.letreiro_na_direita else 20
-        d.rounded_rectangle([x, 20, x + 40 + largura, 36 + sum(f.size + 14 for f in fontes)], 12, fill=FUNDO + (215,))
-        y = 32
-        for (texto, cor), f in zip(self.titulo, fontes):
+        (x, y), (largura, altura) = self.canto, self._tamanho_do_letreiro()
+        d.rounded_rectangle([x, y, x + largura, y + altura], 12, fill=FUNDO + (215,))
+        y += 12
+        for (texto, cor), f in zip(self.titulo, self._fontes_do_letreiro()):
             d.text((x + 20, y), texto, font=f, fill=cor + (255,))
             y += f.size + 14
 

@@ -10,6 +10,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+NARIZ, ORELHAS = 0, (3, 4)
 OMBROS, COTOVELOS, PULSOS = (5, 6), (7, 8), (9, 10)
 QUADRIS, JOELHOS, TORNOZELOS = (11, 12), (13, 14), (15, 16)
 ESQUELETO = [

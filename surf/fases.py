@@ -9,7 +9,7 @@ from dataclasses import dataclass
 import cv2
 import numpy as np
 
-from .percepcao import COTOVELOS, JOELHOS, OMBROS, PULSOS, QUADRIS, TORNOZELOS
+from .percepcao import COTOVELOS, JOELHOS, NARIZ, OMBROS, ORELHAS, PULSOS, QUADRIS, TORNOZELOS
 
 FASES = ("deitado", "subindo", "em_pe", "fim")
 # (media, desvio) de cada altura em cada fase, em corpos acima da base. Medido em
@@ -24,6 +24,7 @@ MODELO = {
 PERNA_RUIM = (0.85, 0.65, 0.10)
 CUSTO_FIM = 9.0
 CUSTO_TROCA = 4.0
+CORPO_MINIMO_ROSTO = 80  # pixels; em gente menor que isso o rosto tem uns 6 pixels e a medida e ruido
 
 
 @dataclass
@@ -35,6 +36,7 @@ class Fases:
     quadril: np.ndarray
     mao: np.ndarray
     pernas_confiaveis: np.ndarray
+    olhar: np.ndarray  # quanto o nariz esta abaixo das orelhas, em corpos: maior = olhando mais para baixo
 
 
 def _meio(p, par):
@@ -111,6 +113,16 @@ def pernas_confiaveis(trilha, corpo):
     return ~coladas & (conf > 0.3)
 
 
+def _olhar(trilha, corpo):
+    """(T,) queda do nariz em relacao as orelhas. NaN de costas, com o rosto escondido ou pequeno demais."""
+    p = trilha.pontos
+    orelhas = np.where(p[:, ORELHAS, 2] > 0.5, p[:, ORELHAS, 1], np.nan)
+    vistas = np.isfinite(orelhas).sum(1)
+    altura = np.nansum(orelhas, axis=1) / np.maximum(vistas, 1)
+    vale = (p[:, NARIZ, 2] > 0.5) & (vistas > 0) & (corpo >= CORPO_MINIMO_ROSTO)
+    return np.where(vale, (p[:, NARIZ, 1] - altura) / corpo, np.nan)
+
+
 def dividir(trilha, corpo):
     p, base = trilha.pontos, trilha.caixas[:, 3]
     raio = max(1, int(round(0.08 * trilha.fps)))
@@ -118,12 +130,12 @@ def dividir(trilha, corpo):
     quadril = suavizar((base - _meio(p, QUADRIS)[:, 1]) / corpo, raio)
     mao = suavizar((base - p[:, PULSOS, 1].max(1)) / corpo, raio)
     topo = suavizar((base - trilha.caixas[:, 1]) / corpo, raio)
-    confiavel = pernas_confiaveis(trilha, corpo)
+    confiavel, olhar = pernas_confiaveis(trilha, corpo), _olhar(trilha, corpo)
 
     visivel = np.flatnonzero(trilha.visivel)
     rotulo = np.full(len(base), -1)
     if len(visivel) == 0:
-        return Fases(rotulo, None, None, ombro, quadril, mao, confiavel)
+        return Fases(rotulo, None, None, ombro, quadril, mao, confiavel, olhar)
 
     # Viterbi so para a frente, uma fase por vez: ninguem fica em pe sem subir antes.
     # So o "fim" (queda, saida da onda) pode vir depois de qualquer fase.
@@ -154,4 +166,4 @@ def dividir(trilha, corpo):
         tem_antes = len(quadros) and (rotulo[:quadros[0]] == anterior).any()
         return int(quadros[0]) if tem_antes else None
 
-    return Fases(rotulo, primeiro(1, 0), primeiro(2, 1), ombro, quadril, mao, confiavel)
+    return Fases(rotulo, primeiro(1, 0), primeiro(2, 1), ombro, quadril, mao, confiavel, olhar)

@@ -5,6 +5,7 @@ import numpy as np
 
 from . import fases as _fases
 from . import onda as _onda
+from . import desfecho as _desfecho
 from . import percepcao, referencia, relatorio, video
 
 
@@ -16,6 +17,7 @@ class Analise:
     fases: _fases.Fases
     onda: _onda.Onda
     medidas: dict
+    desfecho: _desfecho.Desfecho | None = None
 
 
 VELOCIDADE = 0.5  # o resultado passa na metade da velocidade, para dar tempo de ver
@@ -25,7 +27,8 @@ def medir_trecho(quadros, trilha):
     corpo = _fases.altura_em_pe(trilha, _fases.zoom_da_camera(quadros, trilha))
     fases = _fases.dividir(trilha, corpo)
     onda = _onda.medir_onda(quadros, trilha, corpo)
-    return Analise(quadros, trilha, corpo, fases, onda, referencia.medir(fases, onda, trilha.fps))
+    medidas = referencia.medir(fases, onda, trilha.fps)
+    return Analise(quadros, trilha, corpo, fases, onda, medidas, _desfecho.medir(trilha, fases))
 
 
 def analisar_quadros(quadros, fps, avisar=lambda etapa, fracao: None):
@@ -53,7 +56,7 @@ def analisar_video(caminho, detector, inicio=0.0, fim=None, lentidao=1.0, avisar
 def avaliar(analise):
     """Devolve (relatorio, quem desenha o ghost)."""
     ref = referencia.Referencia() if referencia.ARQUIVO.exists() else None
-    resultado = relatorio.avaliar(analise.medidas, analise.fases, ref)
+    resultado = relatorio.avaliar(analise.medidas, analise.fases, ref, analise.desfecho)
     desenhista = video.Desenhista(analise.trilha, analise.corpo, analise.fases, analise.onda, ref, resultado)
     return {**resultado, "quadros_por_segundo": analise.trilha.fps * VELOCIDADE}, desenhista
 
