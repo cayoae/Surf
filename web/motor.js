@@ -156,7 +156,7 @@ let busca = null, pausa = null, seguir = () => {};  // a busca espera enquanto u
 
 async function procurar({ arquivo, reserva }) {
   const esta = busca = { parar: false };
-  const regras = JSON.parse(py.globals.get("ponte").comecar_busca());
+  const regras = JSON.parse(py.globals.get("ponte").comecar_busca("video"));
   const video = await abrir(arquivo, reserva), n = Math.max(1, Math.ceil(video.duracao * regras.por_segundo)), ponte = py.globals.get("ponte");
   const tempos = Array.from({ length: n }, (_, i) => i / regras.por_segundo), emVoo = [], comeco = performance.now();
   let feitos = 0, enviadas = 0, parado = 0, mostrando = Promise.resolve();
@@ -167,7 +167,7 @@ async function procurar({ arquivo, reserva }) {
   };
   const receber = async () => {
     const { t, resposta, menor } = emVoo.shift(), r = await resposta;
-    ponte.juntar(t, r.dados, r.mini, menor);
+    ponte.juntar("video", t, r.dados, r.mini, menor);
     feitos++;
     if (feitos % 4 === 0) mostrar(false);
     postMessage({ tipo: "procurando", fracao: feitos / n, segundos: (performance.now() - comeco - parado) / 1000, ate: t });
@@ -186,19 +186,40 @@ async function procurar({ arquivo, reserva }) {
 }
 
 // Imagem da onda na lista: um recorte 16:9 em volta da pessoa, que de longe seria so um ponto.
-async function capa(video, onda) {
+async function capa(video, onda, marcar) {
   for await (const { imagem } of quadros(video, [onda.capa], 1280)) {
     const [x0, y0, x1, y1] = onda.caixa, L = imagem.width, A = imagem.height;
     const largura = Math.min(L, A * 16 / 9, Math.max(6 * Math.max(x1 - x0, y1 - y0), L / 4)), altura = largura * 9 / 16;
     const x = Math.min(Math.max((x0 + x1) / 2 - largura / 2, 0), L - largura), y = Math.min(Math.max((y0 + y1) / 2 - altura / 2, 0), A - altura);
-    const t = new OffscreenCanvas(480, 270); t.getContext("2d").drawImage(imagem, x, y, largura, altura, 0, 0, 480, 270);
+    const t = new OffscreenCanvas(480, 270), c = t.getContext("2d"), e = 480 / largura;
+    c.drawImage(imagem, x, y, largura, altura, 0, 0, 480, 270);
+    if (marcar) { c.strokeStyle = "#ffc23d"; c.lineWidth = 4; c.strokeRect((x0 - x) * e - 6, (y0 - y) * e - 6, (x1 - x0) * e + 12, (y1 - y0) * e + 12); }
     return t.convertToBlob({ type: "image/jpeg", quality: .8 });
   }
 }
 
+// Quem esta em pe no trecho, com uma imagem de cada um. E a mesma busca do video longo, so que em 8 segundos.
+async function quemEsta(video, inicio, fim, lento) {
+  const ponte = py.globals.get("ponte"), regras = JSON.parse(ponte.comecar_busca("trecho"));
+  const passo = lento / regras.por_segundo, n = Math.floor((Math.min(fim, video.duracao) - inicio) / passo), pedidos = [];
+  for await (const { t, imagem } of quadros(video, Array.from({ length: n }, (_, i) => inicio + i * passo), 1280)) {
+    const copia = await createImageBitmap(imagem);
+    pedidos.push({ t, menor: Math.min(imagem.width, imagem.height), resposta: pedir({ imagem: copia, ...regras.olhar }, [copia]) });
+  }
+  for (const { t, menor, resposta } of pedidos) { const r = await resposta; ponte.juntar("trecho", (t - inicio) / lento, r.dados, r.mini, menor); }
+  const gente = JSON.parse(ponte.gente()).map(g => ({ t: inicio + g.capa * lento, caixa: g.caixa }));
+  if (gente.length > 1) for (const g of gente) g.imagem = await capa(video, { capa: g.t, caixa: g.caixa }, true);
+  return gente;
+}
+
 /* ---- analisar um trecho ---- */
-async function analisar({ arquivo, reserva, inicio, fim, lento, fps, alvo }) {
-  const video = await abrir(arquivo, reserva), passo = lento / fps, total = Math.floor((Math.min(fim, video.duracao) - inicio) / passo), ponte = py.globals.get("ponte");
+async function analisar({ arquivo, reserva, inicio, fim, lento, fps, alvo, perguntar, soEle }) {
+  const video = await abrir(arquivo, reserva);
+  if (perguntar) {
+    const gente = await quemEsta(video, inicio, fim, lento);
+    if (gente.length > 1) return postMessage({ tipo: "escolha", gente });
+  }
+  const passo = lento / fps, total = Math.floor((Math.min(fim, video.duracao) - inicio) / passo), ponte = py.globals.get("ponte");
   let i = 0, copia;
   for await (const { imagem } of quadros(video, Array.from({ length: total }, (_, k) => inicio + (k + .5) * passo), 1280)) {
     copia ??= new OffscreenCanvas(imagem.width, imagem.height).getContext("2d", { willReadFrequently: true });
@@ -208,7 +229,7 @@ async function analisar({ arquivo, reserva, inicio, fim, lento, fps, alvo }) {
   }
   if (!i) throw new Error("não consegui ler este trecho do vídeo");
   const mira = alvo ? py.toPy([(alvo.t - inicio) / lento, ...alvo.caixa]) : undefined;
-  const r = await ponte.analisar(fps, py.globals.get("LADOS"), mira);
+  const r = await ponte.analisar(fps, py.globals.get("LADOS"), mira, !!soEle);
   postMessage({ tipo: "resultado", resposta: r ? { relatorio: JSON.parse(r[0]), quadros: r[1] } : null });
 }
 

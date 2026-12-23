@@ -31,11 +31,12 @@ def medir_trecho(quadros, trilha):
     return Analise(quadros, trilha, corpo, fases, onda, medidas, _desfecho.medir(trilha, fases))
 
 
-def analisar_quadros(quadros, fps, avisar=lambda etapa, fracao: None, alvo=None):
+def analisar_quadros(quadros, fps, avisar=lambda etapa, fracao: None, alvo=None, so_ele=False):
     """Gerador (veja percepcao.resolver): analisa a cena em que o take-off aparece melhor. None = sem surfista.
     PessoaPequena = achou, mas longe demais.
 
     alvo: (segundo, caixa) da pessoa que interessa, vinda da busca.
+    so_ele: quem usa escolheu essa pessoa; sem ela, melhor nao responder do que analisar outra.
     """
     cortes = percepcao.cortes_de_cena(quadros)
     if alvo is not None:
@@ -45,10 +46,12 @@ def analisar_quadros(quadros, fps, avisar=lambda etapa, fracao: None, alvo=None)
         if b - a < 0.8 * fps:
             continue
         na_cena = alvo is not None and a <= alvo[0] < b
+        if so_ele and not na_cena:
+            continue
         try:
             trilha = yield from percepcao.acompanhar(
                 quadros[a:b], fps, lambda etapa, f, a=a, b=b: avisar(etapa, (a + f * (b - a)) / len(quadros)),
-                (alvo[0] - a, alvo[1]) if na_cena else None
+                (alvo[0] - a, alvo[1]) if na_cena else None, so_ele
             )
         except percepcao.PessoaPequena as e:
             pequena = e

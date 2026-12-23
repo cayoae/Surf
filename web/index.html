@@ -102,11 +102,15 @@ th, td { padding: 9px 12px 9px 0; border-bottom: 1px solid var(--linha); vertica
 <div class="pagina">
   <header><b>Surf Analyzer</b></header>
 
+  <main id="aparelho" hidden>
+    <div class="centro"><h2 id="aparelho-titulo"></h2><p class="fraco" id="aparelho-texto"></p></div>
+  </main>
+
   <main id="inicio">
     <div class="lado-a-lado">
       <div>
         <h1>Seu drop, com um surfista experiente por cima</h1>
-        <p class="fraco">Envie um vídeo de até 5 minutos, filmado de lado: as ondas são achadas sozinhas. Em cada uma, você vê se subiu cedo, na hora ou tarde, quanto demorou, para onde olhou, se caiu e o que mudar.</p>
+        <p class="fraco">Envie um vídeo de até 5 minutos, filmado de lado e em 720p ou mais: as ondas são achadas sozinhas. Em cada uma, você vê se subiu cedo, na hora ou tarde, quanto demorou, para onde olhou, se caiu e o que mudar.</p>
       </div>
       <label class="soltar" id="soltar">
         <input type="file" id="arquivo" accept="video/*,.mov,.mp4,.m4v,.webm">
@@ -142,7 +146,7 @@ th, td { padding: 9px 12px 9px 0; border-bottom: 1px solid var(--linha); vertica
     <h2>Marque o trecho da onda</h2>
     <p class="fraco" style="margin-bottom:16px">Do momento em que a pessoa ainda está deitada até ela cair ou sair da onda. <span id="limite"></span></p>
     <video id="previa" controls muted playsinline></video>
-    <p id="sem-previa" class="aviso" hidden>Este navegador não abre este formato de vídeo. Se veio de um iPhone, tente no Safari ou no Edge, ou grave com a opção “Mais compatível” em Ajustes, Câmera, Formatos.</p>
+    <p id="sem-previa" class="aviso" hidden>Este navegador não abre este formato de vídeo. Se veio de um iPhone, tente no Edge, ou grave com a opção “Mais compatível” em Ajustes, Câmera, Formatos.</p>
     <div class="trilho" id="trilho"><i></i><b></b></div>
     <div class="linha">
       <div class="campo"><span id="r-inicio">Começa (segundos)</span><div>
@@ -176,11 +180,19 @@ th, td { padding: 9px 12px 9px 0; border-bottom: 1px solid var(--linha); vertica
     </div>
   </main>
 
+  <main id="escolha" hidden>
+    <div class="topo-ondas">
+      <div><h2>Quem você quer analisar?</h2><p class="fraco">Há mais de uma pessoa em pé nesta onda. A análise segue uma de cada vez.</p></div>
+      <div class="controles"><button class="botao leve voltar-ondas" hidden>Voltar às ondas</button><button class="botao leve recomecar">Escolher outro vídeo</button></div>
+    </div>
+    <div class="ondas" id="gente"></div>
+  </main>
+
   <main id="falhou" hidden>
     <div class="centro">
       <h2>Não deu para analisar</h2>
       <p id="motivo" style="margin-bottom:24px"></p>
-      <div class="controles"><button class="botao voltar-ondas" hidden>Voltar às ondas</button>
+      <div class="controles"><button class="botao voltar-gente" hidden>Escolher outra pessoa</button><button class="botao voltar-ondas" hidden>Voltar às ondas</button>
       <button class="botao leve recomecar">Tentar outro vídeo</button></div>
     </div>
   </main>
@@ -223,25 +235,28 @@ th, td { padding: 9px 12px 9px 0; border-bottom: 1px solid var(--linha); vertica
         <div class="controles"><button class="botao leve" id="guardar">Guardar comentário</button><span class="fraco" id="guardado" role="status"></span></div>
       </div>
     </section>
-    <div class="controles" style="margin-top:36px"><button class="botao voltar-ondas" hidden>Voltar às ondas</button><button class="botao recomecar">Analisar outro vídeo</button></div>
+    <div class="controles" style="margin-top:36px"><button class="botao voltar-gente" hidden>Escolher outra pessoa</button><button class="botao voltar-ondas" hidden>Voltar às ondas</button><button class="botao recomecar">Analisar outro vídeo</button></div>
   </main>
 </div>
 
 <script>
 {
 const $ = id => document.getElementById(id);
-const TELAS = ["inicio", "ondas", "preparar", "andamento", "falhou", "pronto"];
+const TELAS = ["aparelho", "inicio", "ondas", "preparar", "andamento", "escolha", "falhou", "pronto"];
 const VEREDITO = { tarde: ["Tarde", "ruim"], cedo: ["Cedo ou longe do pico", "ruim"], na_hora: ["Na hora", "bom"] };
 const ETAPAS = { "procurando o surfista": "Procurando o surfista", "medindo o corpo": "Medindo o corpo", "desenhando o ghost": "Desenhando o ghost" };
 const EXEMPLOS = [["iniciante", "Iniciante na espuma"], ["experiente", "Surfista experiente"], ["pico", "Outro ângulo, no pico"]];
 const LIMITE = 8, FPS = 15;   // segundos reais, quadros por segundo
 const MAXIMO = 5;   // minutos de video que a pagina aceita
+const MENOR_LADO = 720;   // pixels do menor lado do video
 const LONGO = 20;   // a partir de quantos segundos procura as ondas sozinho
 let nome = "", origem = null, arquivo = null, partida = null, atual = null, motor = null, preparo = { fracao: 0, pronto: false }, analisando = false;
-let busca = null;   // a procura das ondas neste video: { ondas, acabou, erro, alvo }
+let busca = null;   // a procura das ondas neste video: { ondas, longe, acabou, erro }
+let daVez = null;   // a onda da lista que esta sendo analisada
+let escolhida = null;   // a pessoa escolhida, quando ha mais de uma na onda
 
 const virgula = (n, casas = 1) => n.toFixed(casas).replace(".", ",");
-const mostrar = tela => { TELAS.forEach(t => $(t).hidden = t !== tela); tocar(false); $("previa").pause(); window.scrollTo(0, 0); };
+const mostrar = tela => { TELAS.forEach(t => $(t).hidden = t !== tela); document.querySelectorAll(".voltar-gente").forEach(b => b.hidden = !escolhida); tocar(false); $("previa").pause(); window.scrollTo(0, 0); };
 const el = (tag, texto, classe) => { const e = document.createElement(tag); e.textContent = texto; if (classe) e.className = classe; return e; };
 const falhou = texto => { analisando = false; motor?.postMessage({ continuar: true }); $("motivo").textContent = texto; mostrar("falhou"); };
 
@@ -263,8 +278,9 @@ function ligarMotor() {
     if (!analisando) return;
     if (data.tipo === "lendo") progresso("Lendo o vídeo", data.fracao, "");
     if (data.tipo === "andamento") andamento(data);
+    if (data.tipo === "escolha") escolher(data.gente);
     if (data.tipo === "erro" && data.em === "analisar") falhou("Algo deu errado na análise: " + data.erro);
-    if (data.tipo === "resultado") data.resposta?.relatorio.recusa ? falhou(data.resposta.relatorio.recusa) : data.resposta ? resultado(data.resposta) : falhou("Não encontrei nenhum surfista neste trecho. Em pé, a pessoa precisa ocupar pelo menos um décimo da altura da imagem; menor que isso, o programa não a enxerga. Tente outro trecho, chegue mais perto ou use o zoom.");
+    if (data.tipo === "resultado") data.resposta?.relatorio.recusa ? falhou(data.resposta.relatorio.recusa) : data.resposta ? resultado(data.resposta) : falhou(escolhida ? "Não consegui seguir a pessoa que você escolheu: ela some ou se mistura com a outra. Tente a outra pessoa, ou outro trecho." : "Não encontrei nenhum surfista neste trecho. Em pé, a pessoa precisa ocupar pelo menos um décimo da altura da imagem; menor que isso, o programa não a enxerga. Tente outro trecho, chegue mais perto ou use o zoom.");
   };
 }
 const mostrarPreparo = () => progresso("Preparando o programa", preparo.fracao < 1 ? preparo.fracao : null, "Só na primeira vez: ele baixa uns 160 MB.");
@@ -274,14 +290,14 @@ $("exemplos").append(...EXEMPLOS.map(([id, texto]) => {
   const b = document.createElement("button"), img = document.createElement("img");
   img.src = `exemplos/${id}.jpg`; img.alt = ""; b.id = "ex-" + id;
   b.append(img, el("span", texto));
-  b.onclick = async () => abrir(await (await fetch(`exemplos/${id}.mp4`)).blob(), texto);
+  b.onclick = async () => abrir(await (await fetch(`exemplos/${id}.mp4`)).blob(), texto, true);
   return b;
 }));
 document.querySelectorAll(".recomecar").forEach(b => b.onclick = () => { largarBusca(); $("arquivo").value = ""; mostrar("inicio"); });
 
-function abrir(blob, titulo) {
+function abrir(blob, titulo, exemplo = false) {
   if (!blob) return;
-  largarBusca();
+  largarBusca(); daVez = escolhida = null; $("gente").replaceChildren();
   nome = titulo; arquivo = { id: Date.now(), blob };
   if (origem) URL.revokeObjectURL(origem);
   origem = URL.createObjectURL(blob);
@@ -292,8 +308,9 @@ function abrir(blob, titulo) {
   v.onerror = () => semPrevia(true);
   v.onloadedmetadata = () => {
     if (!v.videoWidth) return semPrevia(true);
-    if (isFinite(v.duration) && v.duration > MAXIMO * 60 + 1) {
-      const recusa = `Este vídeo tem ${relogio(v.duration)} minutos, e o máximo é ${MAXIMO}. O limite existe para a resposta não demorar e o computador não travar. Corte o vídeo no celular e envie só a parte com as ondas.`;
+    const recusa = isFinite(v.duration) && v.duration > MAXIMO * 60 + 1 ? `Este vídeo tem ${relogio(v.duration)} minutos, e o máximo é ${MAXIMO}. O limite existe para a resposta não demorar e o computador não travar. Corte o vídeo no celular e envie só a parte com as ondas.`
+      : !exemplo && Math.min(v.videoWidth, v.videoHeight) < MENOR_LADO ? `A imagem deste vídeo é pequena: ${v.videoWidth} por ${v.videoHeight} pixels, e o menor lado precisa ter pelo menos ${MENOR_LADO}. Com menos que isso, o corpo fica borrado e o tempo de subida sai errado. Envie o arquivo original da câmera: aplicativos de mensagem costumam diminuir o vídeo.` : null;
+    if (recusa) {
       v.onerror = null; v.removeAttribute("src"); v.load();
       return falhou(recusa);
     }
@@ -376,7 +393,7 @@ function novaOnda({ i, onda, imagem }) {
   const dura = Math.max(1, Math.round(onda.fim - onda.sobe));
   ver.append(el("span", relogio(onda.sobe), "quando"), el("span", `${dura} s em pé${onda.pessoas > 1 ? ", mais de uma pessoa" : ""}${onda.ja_em_pe ? ". A subida pode não aparecer" : ""}`, "fraco pequeno"));
   ver.setAttribute("aria-label", `Analisar a onda em ${relogio(onda.sobe)}`);
-  const marcar = () => { $("ini").value = onda.inicio.toFixed(1); $("fim").value = onda.termina.toFixed(1); $("lentidao").value = 1; busca.alvo = { t: onda.capa, caixa: onda.caixa }; };
+  const marcar = () => { daVez = onda; $("ini").value = onda.inicio.toFixed(1); $("fim").value = onda.termina.toFixed(1); $("lentidao").value = 1; };
   ver.onclick = () => { marcar(); caixa.classList.add("vista"); analisar(); };
   ajustar.onclick = () => { marcar(); $("previa").currentTime = onda.inicio; mostrar("preparar"); trecho(); };
   caixa.append(ver, ajustar);
@@ -384,7 +401,7 @@ function novaOnda({ i, onda, imagem }) {
 }
 $("achar").onclick = () => busca ? verOndas() : procurar();
 $("parar-busca").onclick = () => { motor.postMessage({ parar: true }); busca.acabou = true; mostrarBusca(); };
-$("marcar-a-mao").onclick = () => { busca.alvo = null; mostrar("preparar"); trecho(); };
+$("marcar-a-mao").onclick = () => { daVez = null; mostrar("preparar"); trecho(); };
 document.querySelectorAll(".voltar-ondas").forEach(b => b.onclick = verOndas);
 
 /* ---- analisar ---- */
@@ -403,18 +420,34 @@ async function entregarQuadro({ t, maior }) {
   } catch { motor.postMessage({ quadro: null }); }
 }
 
-function analisar() {
+function analisar(quem) {
+  escolhida = quem || null;
   const problema = trecho();
   if (problema) { $("erro-preparar").textContent = problema; $("erro-preparar").hidden = false; return mostrar("preparar"); }
   if (preparo.erro) return falhou(preparo.erro);
   analisando = true; partida = null;
   mostrar("andamento");
   if (!preparo.pronto) mostrarPreparo(); else progresso("Lendo o vídeo", 0, "");
-  const inicio = +$("ini").value, fim = +$("fim").value, alvo = busca?.alvo && busca.alvo.t >= inicio && busca.alvo.t <= fim ? busca.alvo : null;
+  const inicio = +$("ini").value, fim = +$("fim").value, daLista = daVez && daVez.capa >= inicio && daVez.capa <= fim ? daVez : null;
+  const alvo = escolhida || (daLista && { t: daLista.capa, caixa: daLista.caixa }), perguntar = !escolhida && (!daLista || daLista.pessoas > 1);
   motor.postMessage({ pausar: true });   // a procura das ondas espera esta analise
-  motor.postMessage({ analisar: { arquivo, reserva: reserva(), inicio, fim, lento: +$("lentidao").value, fps: FPS, alvo } });
+  motor.postMessage({ analisar: { arquivo, reserva: reserva(), inicio, fim, lento: +$("lentidao").value, fps: FPS, alvo, perguntar, soEle: !!escolhida } });
 }
-$("analisar").onclick = analisar;
+$("analisar").onclick = () => analisar();
+
+/* ---- mais de uma pessoa em pe: quem analisar ---- */
+document.querySelectorAll(".voltar-gente").forEach(b => b.onclick = () => mostrar("escolha"));
+function escolher(gente) {
+  analisando = false; motor.postMessage({ continuar: true });
+  $("gente").replaceChildren(...gente.map(({ t, caixa, imagem }, i) => {
+    const b = el("button", "", "ver"), img = document.createElement("img"), quem = gente.length === 2 ? ["Pessoa da esquerda", "Pessoa da direita"][i] : `Pessoa ${i + 1}, da esquerda para a direita`;
+    img.src = URL.createObjectURL(imagem); img.onload = () => URL.revokeObjectURL(img.src); img.alt = "";
+    b.append(img, el("span", quem, "quando"));
+    b.onclick = () => analisar({ t, caixa });
+    const caixinha = el("div", "", "onda"); caixinha.append(b); return caixinha;
+  }));
+  mostrar("escolha");
+}
 
 function progresso(etapa, fracao, resta) {
   if ($("etapa").textContent !== etapa) $("etapa").textContent = etapa;
@@ -511,7 +544,15 @@ async function guardar(momento) {
 $("opinioes").onclick = e => e.target.dataset.o && guardar(e.target.dataset.o);
 $("guardar").onclick = () => guardar(atual.opiniao);
 
-ligarMotor();
+/* ---- so no computador, com Chrome ou Edge: nem comeca a baixar nos outros ---- */
+const aparelho = navigator.userAgent, movel = navigator.userAgentData?.mobile || /Android|iPhone|iPad|iPod|Mobile/.test(aparelho) || (/Macintosh/.test(aparelho) && navigator.maxTouchPoints > 1);
+if (movel || !/Chrome\//.test(aparelho)) {
+  $("aparelho-titulo").textContent = movel ? "Abra este link no computador" : "Abra este link no Chrome ou no Edge";
+  $("aparelho-texto").textContent = movel
+    ? "O Surf Analyzer só funciona no computador, com Chrome ou Edge. A análise roda no próprio aparelho e é pesada demais para celular e tablet: travaria no meio."
+    : "O Surf Analyzer só funciona no computador, com Chrome ou Edge. Neste navegador a análise não foi testada e pode parar no meio.";
+  mostrar("aparelho");
+} else ligarMotor();
 }
 </script>
 </body>

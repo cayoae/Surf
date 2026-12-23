@@ -1,4 +1,6 @@
 """Testes da busca de ondas: as notas de cada pessoa sao inventadas, entao sabemos quais ondas existem."""
+import json
+
 import numpy as np
 import pytest
 
@@ -121,3 +123,31 @@ def test_analise_recusa_pessoa_pequena_antes_da_parte_demorada():
     with pytest.raises(PessoaPequena) as e:
         resolver(analisar_quadros([np.full((720, 1280, 3), 90, np.uint8)] * 30, 15.0), Detector())
     assert round(e.value.parte, 3) == round(40 / 720, 3)
+
+
+def test_duas_pessoas_ao_mesmo_tempo_podem_ser_escolhidas():
+    b = procurar(12, lambda t: surfa(t, 5, 10, x=900) + surfa(t, 5.5, 9, x=100))
+    assert b.ondas()[0]["pessoas"] == 2
+    json.dumps([b.ondas(), b.gente()])  # a pagina recebe assim
+    esquerda, direita = b.gente()
+    assert esquerda["caixa"][0] < direita["caixa"][0]
+
+
+def test_a_mesma_pessoa_vista_em_dois_pedacos_nao_vira_duas():
+    b = procurar(16, lambda t: surfa(t, 5, 6) + (surfa(t, 7, 11, x=700) if t >= 7 else []))
+    assert [o["pessoas"] for o in b.ondas()] == [1] and len(b.gente()) == 1
+
+
+def test_pessoa_escolhida_que_nao_aparece_nao_vira_outra():
+    from surf.percepcao import acompanhar, resolver
+
+    class Detector:
+        def buscar(self, imagem):
+            return [(np.array([300, 300, 400, 500], np.float32), np.ones((17, 3), np.float32))]
+
+        def pose(self, recorte):
+            return []
+
+    quadros, longe = [np.full((720, 1280, 3), 90, np.uint8)] * 30, (10, [900, 300, 1000, 500])
+    assert resolver(acompanhar(quadros, 15.0, alvo=longe, so_ele=True), Detector()) is None
+    assert resolver(acompanhar(quadros, 15.0, alvo=longe), Detector()) is not None

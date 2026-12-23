@@ -63,6 +63,15 @@ por agentes de IA olhando os quadros, nao por gente. So conta como achada a onda
 altura da imagem (do menor lado, em video em pe): e onde o acerto da procura desaba. O minimo para a *medida do corpo* ser boa
 nao foi medido. Quem fica entre 10 e 15% ainda escapa muito. A recusa custou 1 onda boa em 346.
 
+Outros tres, aprovados depois, valem so na pagina:
+- Menor lado do video com pelo menos 720 pixels, porque o tempo de subida ja saiu errado em video comprimido. O numero 720 e
+  uma escolha, nao uma medida. Os exemplos da pagina ficam livres da regra: um deles tem 360.
+- So computador com Chrome ou Edge. Celular, tablet e outros navegadores veem um aviso e nao baixam o programa.
+- Com mais de uma pessoa em pe na onda, a pagina pergunta quem analisar. So conta quem aparece ao mesmo tempo e em lugar
+  separado. Nos 25 videos de prova a pergunta apareceu em 17 das 321 indicacoes; em 16 conferidas a olho, eram mesmo pessoas
+  diferentes. Nao foi medido quantas vezes ha duas pessoas e ele deixa de perguntar (vimos um caso com tres em que marcou
+  duas). Custa perto de 2,5 s, so em video curto, trecho marcado a mao ou onda com mais de uma pessoa.
+
 - O instante em que a pessoa sobe erra 0,5 s no meio e ate 1,2 s em 90% dos casos; por isso o trecho comeca 2,5 s antes.
 - Os alarmes falsos, vistos um a um na versao anterior (15): gente andando na areia com a prancha, gente parada na agua perto da camera (com
   uma foca), windsurf e um caiaque.

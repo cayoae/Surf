@@ -71,7 +71,8 @@ class Busca:
             melhor = a + int(np.argmax(notas[a:b + 1]))
             parte = float(np.percentile([c[3] - c[1] for _, c, _ in s[a:b + 1]], 90)) / self._menor_lado
             self._prontas.append({"cena": cena, "sobe": s[a][0], "fim": s[b][0], "nota": float(np.sort(notas)[-4:].mean()),
-                                  "capa": s[melhor][0], "caixa": s[melhor][1].tolist(), "parte": parte, "pessoas": 1})
+                                  "capa": s[melhor][0], "caixa": s[melhor][1].tolist(), "parte": parte, "pessoas": 1,
+                                  "quando": {t: c for t, c, _ in s[a:b + 1]}})
 
     def ondas(self, acabou=True):
         """As ondas ate agora, em ordem. Antes do fim, so as que ja nao podem mudar."""
@@ -88,7 +89,8 @@ class Busca:
                     if o["nota"] > j["nota"]:
                         j.update({k: o[k] for k in ("nota", "capa", "caixa")})
                     j["parte"] = max(j["parte"], o["parte"])
-                    j["pessoas"] += ao_mesmo_tempo
+                    j["pessoas"] += _outra_pessoa(o, j)
+                    j["quando"] = j["quando"] | o["quando"]
                     j["fim"] = max(j["fim"], o["fim"])
                     break
             else:
@@ -98,13 +100,41 @@ class Busca:
             juntas = [o for o in juntas if o["fim"] < limite]
         return [self._trecho(o) for o in juntas]
 
+    def gente(self):
+        """As pessoas em pe juntas, da esquerda para a direita. So depois de `ondas()`."""
+        juntos = []
+        for o in sorted(self._prontas, key=lambda o: -len(o["quando"])):
+            if o["parte"] >= MENOR_PESSOA and all(_outra_pessoa(o, j) for j in juntos):
+                juntos.append(o)
+        if not juntos:
+            return []
+        # um instante em que apareca o maximo de gente, para as imagens da escolha combinarem
+        t = max(juntos[0]["quando"], key=lambda t: sum(t in o["quando"] for o in juntos))
+        lista = [{"capa": t, "caixa": o["quando"][t].tolist()} if t in o["quando"] else {"capa": o["capa"], "caixa": o["caixa"]}
+                 for o in juntos]
+        return sorted(lista, key=lambda g: g["caixa"][0] + g["caixa"][2])
+
     def _trecho(self, o):
         """Onde cortar para analisar: do pouco antes da subida ate o fim da onda, sem sair da cena."""
         depois = [c for c in self.cenas if c > o["cena"]]
         inicio = max(o["sobe"] - ANTES, o["cena"])
         fim = min([inicio + TRECHO, max(o["fim"] + 1.5, inicio + 3)] + depois[:1])
-        return {**o, "inicio": inicio, "termina": fim, "ja_em_pe": o["sobe"] - o["cena"] < 0.5,
+        return {**{k: v for k, v in o.items() if k != "quando"}, "inicio": inicio, "termina": fim, "ja_em_pe": o["sobe"] - o["cena"] < 0.5,
                 "pequena": o["parte"] < MENOR_PESSOA}
+
+
+def _outra_pessoa(a, b):
+    """Em pe nos mesmos instantes e em lugares separados. Senao pode ser a mesma, achada duas vezes (corpo todo e so o
+    tronco) ou que sumiu na espuma e voltou."""
+    juntas = a["quando"].keys() & b["quando"].keys()
+    separadas = sum(_em_cima(a["quando"][t], b["quando"][t]) < 0.2 for t in juntas)
+    return bool(separadas >= 3 and separadas >= 0.8 * len(juntas))
+
+
+def _em_cima(a, b):
+    """Quanto da caixa menor esta dentro da outra."""
+    comum = np.prod(np.clip(np.minimum(a[2:], b[2:]) - np.maximum(a[:2], b[:2]), 0, None))
+    return comum / max(min(np.prod(a[2:] - a[:2]), np.prod(b[2:] - b[:2])), 1)
 
 
 def _tamanho(onda):

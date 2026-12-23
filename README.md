@@ -66,6 +66,10 @@ Na primeira vez ele baixa os modelos para a pasta `modelos/`.
 - **No máximo 5 minutos** na página, para a resposta não demorar nem travar o computador. Vídeo maior: corte antes no celular.
 - **A pessoa em pé precisa ocupar pelo menos um décimo da altura da imagem.** Menor que isso o corpo tem poucos pontos na
   imagem e as medidas viram chute, então o programa recusa e explica. Chegue mais perto ou use o zoom.
+- **720p ou mais** na página (menor lado com pelo menos 720 pixels). Prefira o arquivo original da câmera: aplicativos de
+  mensagem costumam diminuir o vídeo.
+- A página só abre no computador, com Chrome ou Edge.
+- Com mais de uma pessoa em pé na mesma onda, a página pergunta quem analisar.
 
 Quando o vídeo não permite medir algo, o programa diz que não sabe em vez de chutar.
 

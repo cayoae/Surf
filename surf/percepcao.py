@@ -248,10 +248,11 @@ def _completar(trilha, quadros, avisar):
                 falhas = 0
 
 
-def acompanhar(quadros, fps, avisar=lambda etapa, fracao: None, alvo=None):
+def acompanhar(quadros, fps, avisar=lambda etapa, fracao: None, alvo=None, so_ele=False):
     """Gerador: devolve a Trilha do surfista que pega a onda neste trecho, ou None.
 
     alvo: (quadro, caixa) de quem interessa, quando ja se sabe; senao escolhe quem parece pegar a onda.
+    so_ele: se o alvo nao for achado, devolve None em vez de seguir outra pessoa.
 
     avisar(etapa, fracao) e chamado durante o trabalho, com fracao de 0 a 1.
     """
@@ -273,7 +274,10 @@ def acompanhar(quadros, fps, avisar=lambda etapa, fracao: None, alvo=None):
     if not candidatas:
         return None
     if alvo is not None:
-        candidatas = [c for c in candidatas if _e_o_alvo(c, *alvo)] or candidatas
+        certas = [c for c in candidatas if _e_o_alvo(c, *alvo)]
+        if so_ele and not certas:
+            return None
+        candidatas = certas or candidatas
     principal = max(candidatas, key=_interesse)
     parte = float(np.nanpercentile(principal.caixas[:, 3] - principal.caixas[:, 1], 90)) / min(altura, largura)
     if parte < MENOR_PESSOA:  # avisa antes da etapa demorada

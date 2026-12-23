@@ -16,7 +16,7 @@ from surf.pose_onnx import SOBREPOSICAO, interpretar, preparar
 from surf.relatorio import pessoa_pequena
 
 quadros = []
-busca = None
+buscas = {}  # "video": as ondas do video inteiro; "trecho": quem aparece no trecho a analisar
 
 
 def guardar(rgba, largura, altura, primeiro):
@@ -25,23 +25,27 @@ def guardar(rgba, largura, altura, primeiro):
     quadros.append(cv2.cvtColor(np.asarray(rgba.to_py(), np.uint8).reshape(altura, largura, 4), cv2.COLOR_RGBA2BGR))
 
 
-def comecar_busca():
+def comecar_busca(qual):
     """Prepara a busca das ondas e diz ao JavaScript como olhar cada quadro (o que surf/busca.py faz no computador)."""
-    global busca
-    busca = _busca.Busca()
+    buscas[qual] = _busca.Busca()
     olhar = dict(lado=_busca.LADO, recorte=_busca.RECORTE, folga=_busca.FOLGA, menor=_busca.MENOR,
                  confianca=_busca.CONFIANCA, sobreposicao=SOBREPOSICAO)
     return json.dumps(dict(por_segundo=_busca.POR_SEGUNDO, olhar=olhar))
 
 
-def juntar(t, dados, mini, menor_lado):
+def juntar(qual, t, dados, mini, menor_lado):
     pessoas = np.asarray(dados.to_py(), np.float32).reshape(-1, 6)  # caixa, confianca, nota
     quadro = cv2.cvtColor(np.asarray(mini.to_py(), np.uint8).reshape(90, 160, 4), cv2.COLOR_RGBA2BGR)
-    busca.juntar(t, [(p[:4], p[5]) for p in pessoas], quadro, menor_lado)
+    buscas[qual].juntar(t, [(p[:4], p[5]) for p in pessoas], quadro, menor_lado)
 
 
 def ondas(acabou):
-    return json.dumps(busca.ondas(acabou))
+    return json.dumps(buscas["video"].ondas(acabou))
+
+
+def gente():
+    buscas["trecho"].ondas()
+    return json.dumps(buscas["trecho"].gente())
 
 
 async def _detectar(tipo, imagem, lado):
@@ -50,10 +54,10 @@ async def _detectar(tipo, imagem, lado):
     return interpretar(np.asarray(r.dados.to_py(), np.float32).reshape(tuple(r.forma.to_py())), volta)
 
 
-async def analisar(fps, lados, alvo=None):
+async def analisar(fps, lados, alvo=None, so_ele=False):
     """Devolve (relatorio em JSON, [quadros prontos em JPEG]) ou None se nao achar surfista."""
     gerador = analisar_quadros(list(quadros), fps, lambda etapa, f: avisar(etapa, 0.75 * f),
-                               (alvo[0], alvo[1:]) if alvo else None)
+                               (alvo[0], alvo[1:]) if alvo else None, so_ele)
     quadros.clear()
     respostas = None
     while True:
