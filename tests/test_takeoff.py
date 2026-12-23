@@ -1,0 +1,135 @@
+"""Testes com um surfista desenhado: sabemos a resposta certa de cada medida."""
+import numpy as np
+import pytest
+
+from surf import fases as F
+from surf import onda as O
+from surf import referencia as R
+from surf import relatorio
+from surf.percepcao import Trilha, ligar_deteccoes
+
+FPS, CORPO = 15.0, 200.0
+# (x, altura) de cada ponto em corpos, para as tres posturas.
+DEITADO = dict(cabeca=(-.45, .2), ombro=(-.3, .16), cotovelo=(-.35, .05), pulso=(-.4, .02), quadril=(0, .1), joelho=(.25, .06), tornozelo=(.48, .03))
+SUBINDO = dict(cabeca=(-.3, .55), ombro=(-.2, .45), cotovelo=(-.22, .25), pulso=(-.24, .03), quadril=(.05, .36), joelho=(-.05, .2), tornozelo=(.12, .02))
+EM_PE = dict(cabeca=(-.12, .85), ombro=(-.08, .68), cotovelo=(-.25, .58), pulso=(-.38, .5), quadril=(.04, .42), joelho=(-.08, .22), tornozelo=(.05, .02))
+
+
+def pose(p, x=640, base=500):
+    k = np.zeros((17, 3))
+    k[:, 2] = 0.9
+    for idx, nome in [((0, 1, 2, 3, 4), "cabeca"), ((5, 6), "ombro"), ((7, 8), "cotovelo"), ((9, 10), "pulso"),
+                      ((11, 12), "quadril"), ((13, 14), "joelho"), ((15, 16), "tornozelo")]:
+        for i in idx:
+            k[i, :2] = x + p[nome][0] * CORPO, base - p[nome][1] * CORPO
+    return k
+
+
+def trilha(posturas, base=500):
+    pontos = np.stack([pose(p, base=base) for p in posturas])
+    caixas = np.stack([[k[:, 0].min(), k[:, 1].min(), k[:, 0].max(), base] for k in pontos])
+    return Trilha(caixas, pontos, FPS, (1280, 720))
+
+
+def takeoff(deitado=15, subindo=12, em_pe=20):
+    return trilha([DEITADO] * deitado + [SUBINDO] * subindo + [EM_PE] * em_pe)
+
+
+def dividir(t):
+    return F.dividir(t, np.full(len(t.caixas), CORPO))
+
+
+def test_acha_inicio_da_subida_e_momento_em_pe():
+    f = dividir(takeoff())
+    assert abs(f.inicio_subida - 15) <= 1
+    assert abs(f.em_pe - 27) <= 1
+
+
+def test_nao_inventa_takeoff_se_ja_comeca_em_pe():
+    f = dividir(trilha([EM_PE] * 30))
+    assert f.em_pe is None and f.inicio_subida is None
+    r = relatorio.avaliar(R.medir(f, None, FPS), f, None)
+    assert r["momento"] is None and "já começa" in r["nao_medido"][0]
+
+
+def test_sem_deitado_nao_mede_tempo_mas_acha_em_pe():
+    f = dividir(takeoff(deitado=0))
+    assert f.inicio_subida is None
+    assert abs(f.em_pe - 12) <= 1
+
+
+def test_pernas_em_cima_dos_bracos_nao_sao_confiaveis():
+    t = trilha([EM_PE] * 4)
+    t.pontos[1, 13:15, :2] = t.pontos[1, 7:9, :2]
+    t.pontos[1, 15:17, :2] = t.pontos[1, 9:11, :2]
+    assert F.pernas_confiaveis(t, np.full(4, CORPO)).tolist() == [True, False, True, True]
+
+
+def cena(espuma=None, n=5):
+    """Mar escuro com um bloco branco entre espuma[0] e espuma[1] (pixels)."""
+    q = np.full((720, 1280, 3), (90, 70, 20), np.uint8)
+    if espuma:
+        q[380:560, espuma[0]:espuma[1]] = 235
+    return [q] * n
+
+
+@pytest.mark.parametrize("espuma,esq,dir_", [
+    ((840, 1280), np.inf, 1.0),  # comeca 200 px = 1 corpo a direita
+    ((0, 540), 0.5, np.inf),
+    (None, np.inf, np.inf),
+])
+def test_distancia_ate_a_espuma(espuma, esq, dir_):
+    t = trilha([EM_PE] * 5)
+    t.caixas[:, 0], t.caixas[:, 2] = 600, 680
+    o = O.medir_onda(cena(espuma), t, np.full(5, CORPO))
+    assert o.dist_esq[2] == pytest.approx(esq, abs=0.15)
+    assert o.dist_dir[2] == pytest.approx(dir_, abs=0.15)
+
+
+def test_respingo_da_prancha_nao_conta_como_onda():
+    t = trilha([EM_PE] * 5)
+    t.caixas[:, 0], t.caixas[:, 2] = 600, 680
+    o = O.medir_onda(cena((690, 780)), t, np.full(5, CORPO))  # menos de meio corpo de largura
+    assert np.isinf(o.dist_dir[2])
+
+
+@pytest.fixture
+def ref(tmp_path):
+    rng = np.random.default_rng(0)
+    medidas = {
+        "tempo_subida": rng.uniform(.6, 1.2, 40), "quadril": rng.uniform(.3, .5, 40), "ombro": rng.uniform(.55, .75, 40),
+        "dist_espuma": rng.uniform(0, 1, 40), "espuma_em_volta": rng.uniform(0, .5, 40),
+    }
+    t = takeoff(deitado=5)
+    f, corpo = dividir(t), np.full(len(t.caixas), CORPO)
+    m = dict(tempo_subida=.8, quadril=.42, ombro=.68, dist_espuma=.5, espuma_em_volta=.2)
+    ex = R.exemplo_de("teste", t, corpo, f, m)
+    R.salvar({k: v.tolist() for k, v in medidas.items()}, [ex], "teste", tmp_path / "r.json")
+    return R.Referencia(tmp_path / "r.json")
+
+
+@pytest.mark.parametrize("espuma,dist,esperado", [(.9, .1, "tarde"), (.1, 3.0, "cedo"), (.1, .5, "na_hora"), (None, None, None)])
+def test_momento_na_onda(ref, espuma, dist, esperado):
+    m = dict(tempo_subida=.8, quadril=.4, ombro=.65, dist_espuma=dist, espuma_em_volta=espuma)
+    assert relatorio.avaliar(m, dividir(takeoff()), ref)["momento"] == esperado
+
+
+def test_dica_de_perna_so_quando_foi_medida(ref):
+    m = dict(tempo_subida=2.0, quadril=None, ombro=.65, dist_espuma=.5, espuma_em_volta=.1)
+    r = relatorio.avaliar(m, dividir(takeoff()), ref)
+    texto = " ".join(r["respostas"])
+    assert "2,0 s para ficar em pé" in texto and "joelhos" not in texto
+    assert any("Pernas" in x for x in r["nao_medido"])
+
+
+def test_ghost_espelha_para_o_lado_da_pessoa(ref):
+    alvo = R.normalizar(takeoff(), np.full(47, CORPO))[-1]
+    assert ref.escolher_ghost(alvo)[1] is False
+    assert ref.escolher_ghost(alvo * [-1, 1])[1] is True
+
+
+def test_segue_a_mesma_pessoa_com_outra_na_cena():
+    caixa = lambda x: np.array([x, 100, x + 50, 200], float)
+    p = np.zeros((17, 3))
+    trilhas = ligar_deteccoes([[(caixa(100 + 5 * i), p), (caixa(600), p)] for i in range(10)])
+    assert sorted(len(t) for t in trilhas) == [10, 10]

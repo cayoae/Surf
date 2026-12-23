@@ -1,0 +1,146 @@
+"""O "ideal": medidas e poses tiradas de take-offs reais de surfistas experientes.
+
+Cada take-off vira um Exemplo com poses em "corpos" (base da prancha = 0, altura
+em pe = 1) e um relogio com zero no inicio da subida. O ghost e um desses
+exemplos, escalado para o corpo de quem esta sendo analisado.
+"""
+import json
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+
+from .percepcao import OMBROS, QUADRIS
+
+ARQUIVO = Path(__file__).parent / "referencia.json"
+JANELA_EM_PE = 0.4  # segundos logo depois de ficar em pe
+FAIXA = (10, 90)  # percentis que contam como "dentro do normal"
+
+NOMES = {
+    "tempo_subida": "tempo para ficar em pe (s)",
+    "quadril": "altura do quadril ao ficar em pe (corpos)",
+    "ombro": "altura do ombro ao ficar em pe (corpos)",
+    "dist_espuma": "distancia ate a espuma ao ficar em pe (corpos)",
+    "espuma_em_volta": "fracao de espuma em volta no inicio da subida",
+}
+
+
+def _mediana(serie, a, b):
+    trecho = serie[max(a, 0):max(b, a + 1)]
+    trecho = trecho[~np.isnan(trecho)]
+    return float(np.median(trecho)) if len(trecho) else None
+
+
+def medir(fases, onda, fps):
+    """Medidas do take-off. None = o video nao permite medir."""
+    m = dict.fromkeys(NOMES)
+    if fases.em_pe is None:
+        return m
+    e = fases.em_pe
+    fim = e + max(1, int(round(JANELA_EM_PE * fps)))
+    em_pe = np.where(fases.rotulo == 2, 1.0, np.nan)
+    m["quadril"] = _mediana(np.where(fases.pernas_confiaveis, fases.quadril * em_pe, np.nan), e, fim)
+    m["ombro"] = _mediana(fases.ombro * em_pe, e, fim)
+    perto = np.fmin(onda.dist_esq, onda.dist_dir)
+    m["dist_espuma"] = _mediana(perto, e, fim)
+    if fases.inicio_subida is not None:
+        i = fases.inicio_subida
+        m["tempo_subida"] = (e - i) / fps
+        m["espuma_em_volta"] = _mediana(onda.cobertura, i - 1, i + 2)
+    return m
+
+
+@dataclass
+class Exemplo:
+    nome: str
+    fps: float
+    poses: np.ndarray  # (T, 17, 2) em corpos: x a partir do centro, y para cima a partir da base
+    inicio: int
+    em_pe: int
+    medidas: dict
+
+    @property
+    def lado(self):
+        return _orientacao(self.poses[self.em_pe])
+
+
+def _orientacao(pose):
+    """(inclinacao do tronco, largura dos ombros) em corpos: diz de que lado a camera ve a pessoa."""
+    tronco = pose[list(OMBROS)].mean(0) - pose[list(QUADRIS)].mean(0)
+    return np.array([tronco[0], abs(pose[OMBROS[0], 0] - pose[OMBROS[1], 0])])
+
+
+def normalizar(trilha, corpo):
+    """Poses em corpos, com a base da prancha em zero."""
+    base = np.stack([(trilha.caixas[:, 0] + trilha.caixas[:, 2]) / 2, trilha.caixas[:, 3]], axis=1)
+    poses = (trilha.pontos[:, :, :2] - base[:, None]) / corpo[:, None, None]
+    poses[..., 1] *= -1
+    return poses
+
+
+def exemplo_de(nome, trilha, corpo, fases, medidas):
+    """Exemplo pronto para virar ghost, ou None se o take-off nao aparece inteiro e limpo."""
+    if fases.inicio_subida is None or fases.em_pe is None:
+        return None
+    a, e = fases.inicio_subida, fases.em_pe
+    b = min(e + int(round(trilha.fps)), len(corpo))
+    trecho = slice(a, b)
+    poses = normalizar(trilha, corpo)[trecho]
+    if np.isnan(poses).any() or fases.pernas_confiaveis[trecho].mean() < 0.8:
+        return None
+    return Exemplo(nome, trilha.fps, poses, 0, e - a, medidas)
+
+
+def salvar(medidas, exemplos, fonte, caminho=ARQUIVO):
+    dados = {
+        "fonte": fonte,
+        "medidas": {n: [m for m in medidas[n]] for n in NOMES},
+        "exemplos": [
+            {
+                "nome": x.nome, "fps": round(x.fps, 3), "inicio": x.inicio, "em_pe": x.em_pe,
+                "medidas": x.medidas, "poses": np.round(x.poses, 3).tolist(),
+            }
+            for x in exemplos
+        ],
+    }
+    Path(caminho).write_text(json.dumps(dados, separators=(",", ":")))
+
+
+class Referencia:
+    def __init__(self, caminho=ARQUIVO):
+        d = json.loads(Path(caminho).read_text())
+        self.fonte = d["fonte"]
+        self.medidas = {k: np.array(v, float) for k, v in d["medidas"].items()}
+        self.exemplos = [
+            Exemplo(x["nome"], x["fps"], np.array(x["poses"]), x["inicio"], x["em_pe"], x["medidas"])
+            for x in d["exemplos"]
+        ]
+
+    def faixa(self, nome):
+        v = self.medidas[nome]
+        v = v[np.isfinite(v)]
+        return tuple(float(x) for x in np.percentile(v, FAIXA)) if len(v) >= 10 else None
+
+    def comparar(self, nome, valor):
+        """'abaixo', 'dentro', 'acima' ou None quando nao da para dizer."""
+        faixa = self.faixa(nome)
+        if valor is None or faixa is None:
+            return None
+        return "abaixo" if valor < faixa[0] else "acima" if valor > faixa[1] else "dentro"
+
+    def escolher_ghost(self, pose_em_pe):
+        """Exemplo tecnicamente tipico e filmado do lado mais parecido. Devolve (exemplo, espelhar)."""
+        tipicos = [
+            x for x in self.exemplos
+            if all(self.comparar(n, x.medidas[n]) in ("dentro", None) for n in ("tempo_subida", "quadril", "ombro"))
+        ]
+        alvo = _orientacao(pose_em_pe)
+        opcoes = []
+        for x in tipicos or self.exemplos:
+            for espelhar in (False, True):
+                lado = x.lado * (np.array([-1, 1]) if espelhar else 1)
+                opcoes.append((float(np.linalg.norm(lado - alvo)), len(opcoes), x, espelhar))
+        if not opcoes:
+            return None
+        _, _, exemplo, espelhar = min(opcoes)
+        return exemplo, espelhar

@@ -4,6 +4,11 @@ clips_treino/
 
 # Modelo YOLOv8 (baixar separadamente)
 *.pt
+modelos/
+*_openvino_model/
+
+# Resultados do analisar.py
+*_analise.json
 
 # Python
 __pycache__/

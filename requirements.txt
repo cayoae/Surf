@@ -1,0 +1,7 @@
+# Sem placa de video, instale antes a versao leve do torch:
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+ultralytics>=8.4      # AGPL-3.0: produto comercial fechado exige licenca paga
+openvino              # deixa ~6x mais rapido no processador
+numpy
+pillow>=10.1
+pytest
