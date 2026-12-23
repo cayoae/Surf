@@ -16,6 +16,8 @@ LARGURA_MINIMA = 0.8  # espuma mais estreita que isso e respingo da prancha
 SEPARACAO_MINIMA = 38  # diferenca de brilho (0-255) entre espuma e agua
 SEPARACAO_NO_CINZA = 20  # em dia nublado o contraste e menor; so vale se a parte clara nao tiver cor
 COR_DE_ESPUMA = 7  # distancia do cinza em LAB; agua clara de piscina tem uns 10
+FAIXA = 0.45  # corpos acima dos pes onde procura a espuma mais proxima
+FAIXA_BAIXA = 0.25  # para saber se quebrou dos dois lados: mais acima ja entram horizonte, ceu e pedras
 AO_LADO = (0.3, 2.0)  # corpos: trecho de cada lado que diz se a onda ja quebrou ali
 EIXO = np.arange(-ALCANCE, ALCANCE + PASSO / 2, PASSO)
 
@@ -45,9 +47,9 @@ def _mascara_espuma(faixa, ignorar, perto):
     return (brilho > limiar).astype(float)
 
 
-def _perfil(quadro, x, y_pes, corpo, caixa):
+def _perfil(quadro, x, y_pes, corpo, caixa, acima):
     alt, larg = quadro.shape[:2]
-    y0, y1 = int(max(y_pes - 0.45 * corpo, 0)), int(min(y_pes + 0.2 * corpo, alt))
+    y0, y1 = int(max(y_pes - acima * corpo, 0)), int(min(y_pes + 0.2 * corpo, alt))
     x0, x1 = int(max(x - ALCANCE * corpo, 0)), int(min(x + ALCANCE * corpo, larg))
     perfil = np.full(len(EIXO), np.nan)
     if y1 - y0 < 4 or x1 - x0 < 8:
@@ -86,13 +88,12 @@ def _ao_lado(perfis, eixo):
     return np.where(visto >= 1 / PASSO * 0.5, np.nansum(trecho, axis=1) / np.maximum(visto, 1), np.nan)
 
 
-def medir_onda(quadros, trilha, corpo):
-    """corpo: (T,) altura em pixels do surfista em pe, estimada em cada quadro."""
+def _perfis(quadros, trilha, corpo, acima):
     n = len(quadros)
     perfis = np.full((n, len(EIXO)), np.nan)
     for t in np.flatnonzero(trilha.visivel):
         c = trilha.caixas[t]
-        perfis[t] = _perfil(quadros[t], (c[0] + c[2]) / 2, c[3], corpo[t], c)
+        perfis[t] = _perfil(quadros[t], (c[0] + c[2]) / 2, c[3], corpo[t], c, acima)
     # Mediana no tempo (+-0.15 s) tira brilho de sol e respingo passageiro.
     r = max(1, int(round(0.15 * trilha.fps)))
     suave = np.full_like(perfis, np.nan)
@@ -100,10 +101,16 @@ def medir_onda(quadros, trilha, corpo):
         janela = perfis[max(0, t - r):t + r + 1]
         ok = ~np.isnan(janela).all(0)
         suave[t, ok] = np.nanmedian(janela[:, ok], axis=0)
-    dois_lados = np.min([_ao_lado(suave, EIXO * lado) for lado in (-1, 1)], axis=0)
+    return suave
+
+
+def medir_onda(quadros, trilha, corpo):
+    """corpo: (T,) altura em pixels do surfista em pe, estimada em cada quadro."""
+    alto, baixo = (_perfis(quadros, trilha, corpo, acima) for acima in (FAIXA, FAIXA_BAIXA))
+    dois_lados = np.min([_ao_lado(baixo, EIXO * lado) for lado in (-1, 1)], axis=0)
     return Onda(
-        suave,
-        np.array([_distancia(p, -1) for p in suave]),
-        np.array([_distancia(p, 1) for p in suave]),
+        alto,
+        np.array([_distancia(p, -1) for p in alto]),
+        np.array([_distancia(p, 1) for p in alto]),
         dois_lados,
     )

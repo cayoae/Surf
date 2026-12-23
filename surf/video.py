@@ -86,7 +86,7 @@ class Desenhista:
             texto = f"Subiu em {tempo:.1f} s (experientes: {faixa[0]:.1f} a {faixa[1]:.1f} s)".replace(".", ",")
             linhas.append((texto, FORA if fora else PESSOA))
         fim = resultado.get("desfecho")
-        if fim:
+        if fim and fim["situacao"] in DESFECHOS:
             texto = DESFECHOS[fim["situacao"]].format(f"{fim['segundos']:.1f}".replace(".", ","))
             linhas.append((texto, FORA if fim["situacao"] == "caiu" else PESSOA))
         if resultado.get("comparacao", {}).get("olhar") == "acima":
@@ -137,6 +137,7 @@ class Desenhista:
             if not self.f.pernas_confiaveis[i]:
                 validos[11:] = False  # nao desenha perna que o modelo inventou
             _membros(d, para_tela(p[:, :2]), PESSOA + (255,), 5, validos)
+        camada.paste((0, 0, 0, 0), (0, ALTURA, LARGURA, ALTURA + RODAPE))  # nada invade a linha do tempo
         self._cabecalho(d)
         tela = Image.alpha_composite(tela.convert("RGBA"), camada)
         d = ImageDraw.Draw(tela)

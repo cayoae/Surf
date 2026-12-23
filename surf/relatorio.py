@@ -39,14 +39,16 @@ def avaliar(medidas, fases, referencia, desfecho=None):
     comparacao = {n: referencia.comparar(n, v) for n, v in medidas.items()} if referencia else {}
     respostas, faltou = [], []
     final = desfecho and {"situacao": desfecho.situacao, "segundos": desfecho.segundos}
-    fim = [frase_do_desfecho(desfecho)] if desfecho else []
+    fim = [frase_do_desfecho(desfecho)] if final and final["situacao"] != "curto" else []
+    if final and not fim:
+        faltou.append("Se você caiu: o vídeo acaba logo depois de você ficar em pé. Grave mais alguns segundos.")
 
     if fases.em_pe is None:
         motivo = (
             "o vídeo já começa com a pessoa em pé" if (fases.rotulo == 2).any()
             else "não vi a pessoa ficar em pé"
         )
-        return dict(momento=None, desfecho=final, respostas=fim, nao_medido=[f"Take-off não avaliado: {motivo}."],
+        return dict(momento=None, desfecho=final, respostas=fim, nao_medido=[f"Take-off não avaliado: {motivo}."] + faltou,
                     medidas=medidas, comparacao=comparacao, faixas=faixas)
 
     if comparacao.get("espuma_dois_lados") == "acima":

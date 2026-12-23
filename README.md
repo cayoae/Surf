@@ -1,10 +1,12 @@
 # Surf Analyzer
 
-Você filma alguém pegando uma onda, **de lado**, e o programa responde três coisas sobre o take-off:
+Você filma alguém pegando uma onda, **de lado**, e o programa responde cinco coisas sobre o take-off:
 
 1. **Momento:** começou a subir cedo, na hora ou tarde?
 2. **Lugar:** ficou em pé perto ou longe de onde a onda quebra?
 3. **Corpo:** quanto tempo levou para ficar em pé, e como estavam quadril e tronco?
+4. **Olhar:** ficou em pé olhando para a frente ou para baixo?
+5. **Desfecho:** caiu ou seguiu em pé, e por quantos segundos?
 
 O resultado é um vídeo em câmera lenta com o esqueleto da pessoa (branco), o **ghost** de um surfista
 experiente no mesmo instante (verde) e uma seta até a espuma: verde se a distância é de experiente, vermelha se não.
@@ -49,7 +51,7 @@ Na primeira vez ele baixa os modelos para a pasta `modelos/`.
 ### Que vídeo funciona
 
 - Câmera de lado, na areia ou na água, com a onda inteira aparecendo.
-- Começar **antes** de a pessoa subir na prancha.
+- Começar **antes** de a pessoa subir na prancha e ir até ela cair ou sair da onda.
 - Celular com zoom ajuda: o surfista precisa ter pelo menos uns 40 pixels de altura.
 
 Quando o vídeo não permite medir algo, o programa diz que não sabe em vez de chutar.
@@ -70,8 +72,9 @@ python construir_referencia.py pasta_com_clipes --fonte "de onde vieram"
 | Arquivo | O que faz |
 |---|---|
 | `surf/percepcao.py` | acha o surfista e a pose dele (único lugar que conhece o YOLO) |
-| `surf/onda.py` | mede a distância até a espuma |
-| `surf/fases.py` | deitado → subindo → em pé |
+| `surf/onda.py` | mede a distância até a espuma e se a onda já quebrou dos dois lados |
+| `surf/fases.py` | deitado → subindo → em pé, e para onde o rosto aponta |
+| `surf/desfecho.py` | caiu ou seguiu em pé, e por quantos segundos |
 | `surf/referencia.py` | medidas, comparação com os experientes e escolha do ghost |
 | `surf/relatorio.py` | transforma medidas em frases |
 | `surf/video.py` | desenha o vídeo final |

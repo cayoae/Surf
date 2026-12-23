@@ -327,3 +327,14 @@ def test_video_estourado_nao_vira_tarde():
     t = trilha([EM_PE] * 5)
     branco = [np.full((720, 1280, 3), 240, np.uint8)] * 5
     assert np.isnan(O.medir_onda(branco, t, np.full(5, CORPO)).dois_lados).all()
+
+
+def test_onda_que_passa_na_frente_nao_e_queda():
+    """So a cabeca aparece por meio segundo e a pessoa volta em pe."""
+    assert desfecho(trilha([DEITADO] * 15 + [SUBINDO] * 12 + [EM_PE] * 20 + [DEITADO] * 10 + [EM_PE] * 20)).situacao == "em_pe"
+
+
+def test_video_que_acaba_logo_pede_mais_tempo(ref):
+    t = takeoff(em_pe=8)
+    r = relatorio.avaliar(dict.fromkeys(R.NOMES), dividir(t), ref, desfecho(t))
+    assert not any("em pé até onde" in x for x in r["respostas"]) and any("Grave mais" in x for x in r["nao_medido"])

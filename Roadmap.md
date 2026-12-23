@@ -12,6 +12,8 @@ perto do pico? Como estava o corpo? O README explica como usar.
 - [x] Referencia montada com take-offs reais de surfistas experientes
 - [x] Video com ghost, linha do tempo "Voce x Ideal" e dicas
 - [x] Dizer "nao sei" quando o video nao permite medir
+- [x] Dizer se a pessoa caiu ou seguiu em pe, e por quantos segundos
+- [x] Dizer se ela ficou em pe olhando para baixo
 - [x] Tela para enviar o video, ver o resultado e dizer se o programa acertou (roda no proprio computador)
 
 ### O quanto acerta hoje
@@ -22,9 +24,18 @@ Comparado com 14 take-offs anotados a mao, que nao foram usados no ajuste:
 | Momento em que fica em pe | 71% |
 | Momento em que comeca a subir | 50% |
 
-- A posicao na onda (cedo, na hora, tarde) ainda nao foi medida contra um gabarito. "Cedo" quase nao foi testado: faltam
-  videos de gente que sobe longe do pico. Nos 4 clipes em que o programa disse "cedo" ou "tarde", a distancia medida
-  bate com a imagem; se foi mesmo erro do surfista, ninguem confirmou.
+Testes com ondas novas, anotadas a olho por quem programa (nao por instrutor), com o modelo leve da pagina:
+
+- **Tarde:** 4 de 5 ondas tardias reconhecidas; das 18 "na hora", nenhuma virou "tarde", 12 sairam certas e 6 sem
+  veredito. A regra (espuma dos dois lados ao ficar em pe) foi escolhida olhando essas mesmas ondas. Em 36 instantes de
+  outras 14 ondas: nenhum alarme falso em 25 com espuma de um lado so, mas so 3 de 11 com a onda toda quebrada. Ou seja,
+  "tarde" merece confianca quando aparece, e deixa passar bastante coisa, sobretudo com sol baixo e video muito claro.
+- **Cedo:** continua sem teste. So 1 onda clara em mais de 300 candidatas, e ela saiu "sem veredito" (video estourado).
+- **Caiu ou nao:** nas 40 ondas usadas no ajuste, 13 de 20 quedas reconhecidas, 4 viraram "nao da para dizer" e 3
+  passaram. Em 14 ondas novas, 11 certas, mas depois de 1 correcao feita vendo uma delas. O erro comum e a pessoa sumir
+  atras da onda. O tempo em pe depende do momento em que ela levanta, que erra ate 0,6 s em 81% dos casos.
+- **Olhar:** nas 33 ondas em que o rosto aparecia, as 3 apontadas como "para baixo" estavam mesmo, conferidas na imagem.
+  Nao procurei quem olhava para baixo e escapou.
 - A pose das pernas falha quando a pessoa sobe de frente para a camera. Nesse caso o programa nao da dica de joelho.
 
 ### Proximos passos
@@ -32,7 +43,7 @@ Sem instrutor por enquanto, o "ideal" vem de profissionais.
 
 1. [x] Profissionais no "ideal": o `pro_surfers_drops.mp4` antigo era "How the World's Best Surfers Pop Up", de Brent
    Rose (youtube.com/watch?v=XYZ46bGfZ08). Oito take-offs dele ja estao na referencia
-2. [ ] Videos de iniciantes com erros visiveis (cedo, tarde, longe do pico), para testar se o programa percebe. A tela
+2. [ ] Videos de gente que sobe cedo ou longe do pico, o que ainda falta testar. A tela
    guarda a opiniao de quem envia, que serve de gabarito
 3. [ ] Acertar melhor o inicio da subida, com mais clipes anotados a mao
 4. [ ] Confirmar que a pagina sem instalacao (`web/`) funciona bem no computador do dono do projeto. Se sim, apagar a
@@ -40,7 +51,8 @@ Sem instrutor por enquanto, o "ideal" vem de profissionais.
 5. [ ] Pagina mais precisa e rapida: usar a placa de video (WebGPU) permite o modelo de pose grande. Hoje o pequeno erra
    mais: num clipe de iniciante comprimido mediu 0,6 s de subida onde o grande mede 2,7 s
 6. [ ] Decidir a licenca do modelo de pose: a do YOLO (AGPL) exige versao paga em produto comercial fechado
-7. [ ] So depois: outras manobras e nivel do surfista
+7. [ ] Achar as ondas sozinho num video longo; comparar varias ondas da mesma pessoa; direcao da descida
+8. [ ] So depois: outras manobras e nivel do surfista
 
 ---
 
