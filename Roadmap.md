@@ -1,4 +1,43 @@
-# Surf Analyzer - Roadmap & Checklist
+# Surf Analyzer - Roadmap
+
+## Plano atual (dezembro de 2026)
+
+Comecar pequeno: **so o take-off, filmado de lado**. Tres perguntas: comecou a subir cedo, na hora ou tarde? Ficou em pe
+perto do pico? Como estava o corpo? O README explica como usar.
+
+### Pronto
+- [x] Achar o surfista e a pose, inclusive deitado (YOLO26, no lugar do YOLOv8)
+- [x] Dividir em deitado, subindo e em pe
+- [x] Medir a distancia ate a espuma
+- [x] Referencia montada com take-offs reais de surfistas experientes
+- [x] Video com ghost, linha do tempo "Voce x Ideal" e dicas
+- [x] Dizer "nao sei" quando o video nao permite medir
+
+### O quanto acerta hoje
+Comparado com 14 take-offs anotados a mao, que nao foram usados no ajuste:
+
+| Medida | Erro de ate 0,2 s |
+|---|---|
+| Momento em que fica em pe | 71% |
+| Momento em que comeca a subir | 50% |
+
+- A posicao na onda (cedo, na hora, tarde) ainda nao foi medida contra um gabarito. "Cedo" quase nao foi testado: faltam
+  videos de gente que sobe longe do pico.
+- A pose das pernas falha quando a pessoa sobe de frente para a camera. Nesse caso o programa nao da dica de joelho.
+
+### Proximos passos
+1. [ ] Videos reais de alunos, filmados de lado, incluindo erros (cedo, tarde, longe do pico)
+2. [ ] Um instrutor marcar esses videos: e o que valida, ou corrige, o "ideal"
+3. [ ] Treinar o modelo com essas marcacoes para acertar melhor o inicio da subida
+4. [ ] Tela para enviar o video e ver o resultado
+5. [ ] Decidir a licenca do modelo de pose: a do YOLO (AGPL) exige versao paga em produto comercial fechado
+6. [ ] So depois: outras manobras e nivel do surfista
+
+---
+
+# Plano antigo (dezembro de 2024)
+
+Guardado como referencia. As listas de erros e de niveis ainda servem de ideia; a arquitetura foi substituida.
 
 **Versao:** 2.0
 **Status:** Em Desenvolvimento

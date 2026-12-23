@@ -19,7 +19,7 @@ class Analise:
 
 
 def medir_trecho(quadros, trilha):
-    corpo = _fases.altura_em_pe(trilha)
+    corpo = _fases.altura_em_pe(trilha, _fases.zoom_da_camera(quadros, trilha))
     fases = _fases.dividir(trilha, corpo)
     onda = _onda.medir_onda(quadros, trilha, corpo)
     return Analise(quadros, trilha, corpo, fases, onda, referencia.medir(fases, onda, trilha.fps))

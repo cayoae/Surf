@@ -1,8 +1,11 @@
-"""Desenha o resultado: esqueleto da pessoa, ghost, zona ideal na onda e linha do tempo."""
+"""Desenha o resultado: esqueleto da pessoa, ghost, distancia ate a espuma e linha do tempo."""
 import shutil
 import subprocess
+from functools import lru_cache
+from pathlib import Path
 
 import cv2
+import matplotlib
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
@@ -10,13 +13,18 @@ from .fases import suavizar
 from .percepcao import ESQUELETO
 
 LARGURA, ALTURA, RODAPE = 1280, 720, 130
-PESSOA, GHOST, ZONA, FUNDO = (255, 255, 255), (90, 230, 120), (255, 200, 60), (16, 24, 32)
+PESSOA, GHOST, FORA, FUNDO = (255, 255, 255), (90, 230, 120), (255, 95, 80), (16, 24, 32)
 CORES_FASE = {0: (90, 150, 220), 1: (255, 190, 60), 2: (90, 230, 120)}
 NOMES_FASE = {0: "deitado", 1: "subindo", 2: "em pé"}
 
 
+TITULOS = {"tarde": "TARDE", "cedo": "CEDO OU LONGE DO PICO", "na_hora": "NA HORA"}
+
+
+@lru_cache
 def _fonte(tamanho):
-    return ImageFont.load_default(tamanho)
+    # A fonte padrao do Pillow nao tem acentos; a DejaVu vem junto com o matplotlib.
+    return ImageFont.truetype(str(Path(matplotlib.get_data_path()) / "fonts/ttf/DejaVuSans.ttf"), tamanho)
 
 
 def _ghost_no_tempo(exemplo, espelhar, segundos):
@@ -39,8 +47,10 @@ def _membros(d, pontos, cor, largura, validos=None):
 
 
 class Desenhista:
-    def __init__(self, trilha, corpo, fases, onda, referencia):
+    def __init__(self, trilha, corpo, fases, onda, referencia, resultado=None):
         self.t, self.f, self.o, self.ref = trilha, fases, onda, referencia
+        self.titulo = self._titulo(resultado or {})
+        self.tarde = (resultado or {}).get("momento") == "tarde"
         n = len(corpo)
         vis = np.flatnonzero(trilha.visivel)
         c = trilha.caixas
@@ -59,6 +69,30 @@ class Desenhista:
             if escolha:
                 self.exemplo, self.espelhar = escolha
 
+    def _titulo(self, resultado):
+        """[(texto, cor)] do quadro no canto do video."""
+        linhas = []
+        momento = resultado.get("momento")
+        if momento:
+            linhas.append((TITULOS[momento], GHOST if momento == "na_hora" else FORA))
+        tempo = resultado.get("medidas", {}).get("tempo_subida")
+        faixa = self.ref.faixa("tempo_subida") if self.ref else None
+        if tempo is not None and faixa:
+            fora = resultado["comparacao"]["tempo_subida"] == "acima"
+            texto = f"Subiu em {tempo:.1f} s (experientes: {faixa[0]:.1f} a {faixa[1]:.1f} s)".replace(".", ",")
+            linhas.append((texto, FORA if fora else PESSOA))
+        return linhas
+
+    def _ghost_visivel(self, i):
+        """O ghost fica parado em pe ate meio segundo depois de a pessoa ficar em pe."""
+        s = self.segundos(i)
+        if self.exemplo is None or s is None or s < 0:
+            return False
+        limite = len(self.exemplo.poses) / self.exemplo.fps
+        if self.f.em_pe is not None:
+            limite = max(limite, self.segundos(self.f.em_pe) + 0.5)
+        return s <= limite
+
     def segundos(self, i):
         """Tempo real desde o inicio da subida (ou alinhado pelo momento em que ficou em pe)."""
         if self.f.inicio_subida is not None:
@@ -69,9 +103,12 @@ class Desenhista:
 
     def quadro(self, imagem, i):
         cx, base, corpo = self.camera[i]
-        alt_vista = max(corpo * 3.0, 60)
+        alto, largo = imagem.shape[:2]
+        alt_vista = min(max(corpo * 3.0, 60), alto, largo * ALTURA / LARGURA)
         escala = ALTURA / alt_vista
-        x0, y0 = cx - LARGURA / escala / 2, base - corpo * 1.9
+        # Perto da borda a camera para, em vez de mostrar faixa preta.
+        x0 = np.clip(cx - LARGURA / escala / 2, 0, largo - LARGURA / escala)
+        y0 = np.clip(base - corpo * 1.9, 0, alto - alt_vista)
         m = np.array([[escala, 0, -x0 * escala], [0, escala, -y0 * escala]])
         vista = cv2.warpAffine(imagem, m, (LARGURA, ALTURA), flags=cv2.INTER_CUBIC, borderValue=FUNDO[::-1])
         tela = Image.new("RGB", (LARGURA, ALTURA + RODAPE), FUNDO)
@@ -83,36 +120,51 @@ class Desenhista:
             return (np.asarray(p, float) - [x0, y0]) * escala
 
         if self.t.visivel[i]:
-            self._zona(d, i, para_tela)
+            self._espuma(d, i, para_tela)
             centro = np.array([(self.t.caixas[i, 0] + self.t.caixas[i, 2]) / 2, self.t.caixas[i, 3]])
-            s = self.segundos(i)
-            if self.exemplo is not None and s is not None and 0 <= s <= len(self.exemplo.poses) / self.exemplo.fps + 0.3:
-                pose = _ghost_no_tempo(self.exemplo, self.espelhar, s)
+            if self._ghost_visivel(i):
+                pose = _ghost_no_tempo(self.exemplo, self.espelhar, self.segundos(i))
                 _membros(d, para_tela(centro + pose * [1, -1] * self.corpo[i]), GHOST + (170,), 13)
             p = self.t.pontos[i]
             validos = p[:, 2] > 0.3
             if not self.f.pernas_confiaveis[i]:
                 validos[11:] = False  # nao desenha perna que o modelo inventou
             _membros(d, para_tela(p[:, :2]), PESSOA + (255,), 5, validos)
+        self._cabecalho(d)
         tela = Image.alpha_composite(tela.convert("RGBA"), camada)
         d = ImageDraw.Draw(tela)
         self._rodape(d, i)
         return cv2.cvtColor(np.array(tela.convert("RGB")), cv2.COLOR_RGB2BGR)
 
-    def _zona(self, d, i, para_tela):
-        """Faixa amarela: onde os experientes estao, em relacao a espuma, quando ficam em pe."""
-        faixa = self.ref.faixa("dist_espuma") if self.ref else None
-        e, dir_ = self.o.dist_esq[i], self.o.dist_dir[i]
-        perto = np.fmin(e, dir_)
-        if faixa is None or not np.isfinite(perto) or self.f.rotulo[i] not in (1, 2):
+    def _espuma(self, d, i, para_tela):
+        """Seta do surfista ate a espuma mais proxima: verde = distancia de experiente."""
+        esq, dir_ = self.o.dist_esq[i], self.o.dist_dir[i]
+        perto = np.fmin(esq, dir_)
+        if self.ref is None or not np.isfinite(perto) or self.f.rotulo[i] not in (1, 2):
             return
+        # Espuma perto e bom, menos quando a onda ja quebrou em volta (tarde).
+        boa = self.ref.comparar("dist_espuma", perto) == "dentro" and not self.tarde
+        cor = GHOST if boa else FORA
         lado = 1 if dir_ == perto else -1
-        x = (self.t.caixas[i, 0] + self.t.caixas[i, 2]) / 2
-        y, corpo = self.t.caixas[i, 3], self.corpo[i]
-        borda = x + lado * perto * corpo
-        a = para_tela([borda - lado * faixa[1] * corpo, y + 0.05 * corpo])
-        b = para_tela([borda - lado * faixa[0] * corpo, y + 0.17 * corpo])
-        d.rectangle([min(a[0], b[0]) - 4, a[1], max(a[0], b[0]) + 4, b[1]], fill=ZONA + (190,))
+        y = self.t.caixas[i, 3] + 0.12 * self.corpo[i]
+        x = (self.t.caixas[i, 0] + self.t.caixas[i, 2]) / 2  # a distancia conta do meio do corpo
+        a, b = para_tela([x, y]), para_tela([x + lado * perto * self.corpo[i], y])
+        d.line([tuple(a), tuple(b)], fill=cor + (255,), width=5)
+        d.line([b[0], b[1] - 16, b[0], b[1] + 16], fill=cor + (255,), width=5)
+        texto = "espuma colada" if perto < 0.35 else f"espuma a {perto:.1f} corpo".replace(".", ",")
+        d.text((b[0] + 12 * lado, b[1] + 20), texto, font=_fonte(22), fill=cor + (255,), anchor="la" if lado > 0 else "ra",
+               stroke_width=3, stroke_fill=FUNDO + (255,))
+
+    def _cabecalho(self, d):
+        if not self.titulo:
+            return
+        fontes = [_fonte(38 if k == 0 and len(self.titulo) > 1 else 24) for k in range(len(self.titulo))]
+        largura = max(d.textlength(t, font=f) for (t, _), f in zip(self.titulo, fontes))
+        d.rounded_rectangle([20, 20, 60 + largura, 36 + sum(f.size + 14 for f in fontes)], 12, fill=FUNDO + (215,))
+        y = 32
+        for (texto, cor), f in zip(self.titulo, fontes):
+            d.text((40, y), texto, font=f, fill=cor + (255,))
+            y += f.size + 14
 
     def _rodape(self, d, i):
         x0, x1 = 120, LARGURA - 30
@@ -128,7 +180,7 @@ class Desenhista:
             for q in range(n):
                 s = self.segundos(q)
                 fase = 0 if s < 0 else 1 if s < passo else 2
-                if s <= len(self.exemplo.poses) / self.exemplo.fps + 0.3:
+                if s < 0 or self._ghost_visivel(q):
                     d.rectangle([X(q), ALTURA + 56, X(q + 1), ALTURA + 86], fill=CORES_FASE[fase])
         d.line([X(i), ALTURA + 10, X(i), ALTURA + 92], fill=(255, 255, 255), width=3)
         x = x0
@@ -136,8 +188,8 @@ class Desenhista:
             d.rectangle([x, ALTURA + 102, x + 16, ALTURA + 118], fill=CORES_FASE[fase])
             d.text((x + 24, ALTURA + 98), nome, font=_fonte(19), fill=(200, 210, 220))
             x += 130
-        d.rectangle([x, ALTURA + 102, x + 16, ALTURA + 118], fill=ZONA)
-        d.text((x + 24, ALTURA + 98), "onde os experientes ficam em relação à espuma", font=_fonte(19), fill=(200, 210, 220))
+        d.text((x1, ALTURA + 98), "branco = você    verde = surfista experiente", font=_fonte(19), fill=(200, 210, 220),
+               anchor="ra")
 
 
 def gravar(quadros, desenhista, caminho, velocidade=0.5):

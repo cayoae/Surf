@@ -37,7 +37,7 @@ def main():
     pasta = a.saida or a.video.parent
     pasta.mkdir(parents=True, exist_ok=True)
     base = pasta / f"{a.video.stem}_analise"
-    gravar(analise.quadros, Desenhista(analise.trilha, analise.corpo, analise.fases, analise.onda, ref),
+    gravar(analise.quadros, Desenhista(analise.trilha, analise.corpo, analise.fases, analise.onda, ref, resultado),
            base.with_suffix(".mp4"))
     base.with_suffix(".json").write_text(json.dumps(resultado, ensure_ascii=False, indent=2))
     print()

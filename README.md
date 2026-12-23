@@ -7,7 +7,7 @@ Você filma alguém pegando uma onda, **de lado**, e o programa responde três c
 3. **Corpo:** quanto tempo levou para ficar em pé, e como estavam quadril e tronco?
 
 O resultado é um vídeo em câmera lenta com o esqueleto da pessoa (branco), o **ghost** de um surfista
-experiente no mesmo instante (verde) e a faixa onde os experientes ficam em relação à espuma (amarelo).
+experiente no mesmo instante (verde) e uma seta até a espuma: verde se a distância é de experiente, vermelha se não.
 
 ## Usar
 

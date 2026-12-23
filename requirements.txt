@@ -4,4 +4,5 @@ ultralytics>=8.4      # AGPL-3.0: produto comercial fechado exige licenca paga
 openvino              # deixa ~6x mais rapido no processador
 numpy
 pillow>=10.1
+matplotlib            # so pela fonte com acentos
 pytest

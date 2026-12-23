@@ -6,18 +6,23 @@ de frente, um joelho bem dobrado parece reto.
 """
 from dataclasses import dataclass
 
+import cv2
 import numpy as np
 
 from .percepcao import COTOVELOS, JOELHOS, OMBROS, PULSOS, QUADRIS, TORNOZELOS
 
 FASES = ("deitado", "subindo", "em_pe", "fim")
-# (media, desvio) de cada altura em cada fase, em corpos acima da base.
+# (media, desvio) de cada altura em cada fase, em corpos acima da base. Medido em
+# 13 take-offs anotados a mao (295 quadros); desvios arredondados para cima.
 MODELO = {
-    "ombro": ((0.20, 0.09), (0.47, 0.13), (0.66, 0.12)),
-    "quadril": ((0.13, 0.08), (0.33, 0.13), (0.42, 0.10)),
-    "mao": ((0.07, 0.08), (0.10, 0.08), (0.36, 0.13)),
+    "topo": ((0.38, 0.09), (0.62, 0.13), (0.86, 0.15)),
+    "ombro": ((0.20, 0.07), (0.44, 0.12), (0.65, 0.12)),
+    "quadril": ((0.12, 0.12), (0.30, 0.16), (0.45, 0.10)),
+    "mao": ((0.10, 0.08), (0.09, 0.07), (0.35, 0.17)),
 }
-CUSTO_FIM = 6.0
+# Chance de o modelo de pose errar as pernas em cada fase: escondidas ate ficar em pe.
+PERNA_RUIM = (0.85, 0.65, 0.10)
+CUSTO_FIM = 9.0
 CUSTO_TROCA = 4.0
 
 
@@ -50,27 +55,47 @@ def suavizar(valores, raio):
     return saida
 
 
-def altura_em_pe(trilha):
+def zoom_da_camera(quadros, trilha):
+    """Zoom acumulado (T,), com 1 no primeiro quadro, medido pelo movimento do fundo."""
+    zoom = np.ones(len(quadros))
+    anterior = None
+    for t, quadro in enumerate(quadros):
+        reducao = 480 / quadro.shape[1]
+        cinza = cv2.cvtColor(cv2.resize(quadro, None, fx=reducao, fy=reducao), cv2.COLOR_BGR2GRAY)
+        passo = 1.0
+        if anterior is not None:
+            mascara = np.full(cinza.shape, 255, np.uint8)
+            if trilha.visivel[t - 1]:
+                x0, y0, x1, y1 = (trilha.caixas[t - 1] * reducao).astype(int)
+                mascara[max(y0 - 5, 0):y1 + 5, max(x0 - 5, 0):x1 + 5] = 0
+            pontos = cv2.goodFeaturesToTrack(anterior, 300, 0.01, 8, mask=mascara)
+            if pontos is not None and len(pontos) >= 20:
+                novos, ok, _ = cv2.calcOpticalFlowPyrLK(anterior, cinza, pontos, None, winSize=(21, 21))
+                ok = ok.ravel() == 1
+                if ok.sum() >= 20:
+                    m, _ = cv2.estimateAffinePartial2D(pontos[ok], novos[ok], ransacReprojThreshold=2)
+                    if m is not None:
+                        passo = float(np.clip(np.hypot(m[0, 0], m[1, 0]), 0.93, 1.07))
+        zoom[t] = zoom[t - 1] * passo if t else 1.0
+        anterior = cinza
+    return zoom
+
+
+def altura_em_pe(trilha, zoom):
     """Altura do surfista em pe, em pixels, em cada quadro.
 
-    Soma tronco + coxa + canela (0,78 da altura de um adulto) e usa um percentil
-    alto numa janela curta: de frente os segmentos parecem menores, e uma janela
-    longa erraria quando a camera da zoom.
+    Soma tronco + coxa + canela (0,78 da altura de um adulto). Deitado de frente
+    para a camera esses segmentos parecem curtos, entao a altura sai de um percentil
+    alto do clipe inteiro, e so o zoom da camera a faz variar de quadro para quadro.
     """
     p = trilha.pontos
     tronco = np.linalg.norm(_meio(p, OMBROS) - _meio(p, QUADRIS), axis=1)
     coxa = np.maximum(_seg(p, QUADRIS[0], JOELHOS[0]), _seg(p, QUADRIS[1], JOELHOS[1]))
     canela = np.maximum(_seg(p, JOELHOS[0], TORNOZELOS[0]), _seg(p, JOELHOS[1], TORNOZELOS[1]))
-    altura = (tronco + coxa + canela) / 0.78
-    # A caixa de quem esta em pe nunca e maior que o corpo com os bracos para cima.
-    altura = np.fmax(altura, (trilha.caixas[:, 3] - trilha.caixas[:, 1]) * 0.8)
-    raio = int(round(0.6 * trilha.fps))
-    saida = np.full(len(altura), np.nan)
-    for t in range(len(altura)):
-        janela = altura[max(0, t - raio):t + raio + 1]
-        if (~np.isnan(janela)).any():
-            saida[t] = np.nanpercentile(janela, 80)
-    return saida
+    altura = suavizar((tronco + coxa + canela) / 0.78 / zoom, 1)
+    if np.isnan(altura).all():
+        return np.full(len(altura), np.nan)
+    return np.nanpercentile(altura, 85) * zoom
 
 
 def pernas_confiaveis(trilha, corpo):
@@ -92,6 +117,7 @@ def dividir(trilha, corpo):
     ombro = suavizar((base - _meio(p, OMBROS)[:, 1]) / corpo, raio)
     quadril = suavizar((base - _meio(p, QUADRIS)[:, 1]) / corpo, raio)
     mao = suavizar((base - p[:, PULSOS, 1].max(1)) / corpo, raio)
+    topo = suavizar((base - trilha.caixas[:, 1]) / corpo, raio)
     confiavel = pernas_confiaveis(trilha, corpo)
 
     visivel = np.flatnonzero(trilha.visivel)
@@ -99,18 +125,23 @@ def dividir(trilha, corpo):
     if len(visivel) == 0:
         return Fases(rotulo, None, None, ombro, quadril, mao, confiavel)
 
-    # Viterbi so para a frente: ninguem volta a deitar e levanta de novo na mesma onda.
+    # Viterbi so para a frente, uma fase por vez: ninguem fica em pe sem subir antes.
+    # So o "fim" (queda, saida da onda) pode vir depois de qualquer fase.
     custo = np.zeros((len(visivel), 4))
     custo[:, 3] = CUSTO_FIM
-    for nome, serie in (("ombro", ombro), ("quadril", quadril), ("mao", mao)):
+    for nome, serie in (("topo", topo), ("ombro", ombro), ("quadril", quadril), ("mao", mao)):
         for k, (media, desvio) in enumerate(MODELO[nome]):
             z = (serie[visivel] - media) / desvio
             custo[:, k] += np.minimum(z**2, 9) / 2 + np.log(desvio / 0.1)
+    boa = confiavel[visivel]
+    for k, ruim in enumerate(PERNA_RUIM):
+        custo[:, k] -= np.log(np.where(boa, 1 - ruim, ruim))
     total, volta = custo.copy(), np.zeros(custo.shape, int)
     total[0, 3] = np.inf
     for i in range(1, len(visivel)):
         for k in range(4):
-            antes = [total[i - 1, j] + (CUSTO_TROCA if j != k else 0) for j in range(k + 1)]
+            antes = [total[i - 1, j] + (CUSTO_TROCA if j != k else 0) for j in range(4)]
+            antes = [c if j == k or j == k - 1 or (k == 3 and j < 3) else np.inf for j, c in enumerate(antes)]
             volta[i, k] = int(np.argmin(antes))
             total[i, k] = custo[i, k] + antes[volta[i, k]]
     k = int(np.argmin(total[-1]))

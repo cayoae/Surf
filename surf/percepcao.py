@@ -3,6 +3,7 @@
 Todo o resto do projeto depende so da classe Trilha, nao do YOLO. Trocar o
 modelo de pose (por licenca ou por qualidade) mexe apenas neste arquivo.
 """
+import os
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -108,6 +109,7 @@ def ligar_deteccoes(deteccoes):
 
 def _carregar_yolo(pesos, lado):
     """Sem placa de video, converte uma vez para OpenVINO: ~6x mais rapido no processador."""
+    os.environ["OPENVINO_TELEMETRY_OPTOUT"] = "1"  # a OpenVINO tambem manda estatisticas de uso
     from ultralytics import YOLO
     from ultralytics.utils.events import events
 

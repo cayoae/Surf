@@ -18,7 +18,7 @@ def juntar(analises):
     medidas = {n: [] for n in referencia.NOMES}
     exemplos = []
     for nome, a in analises:
-        if a.fases.em_pe is None:
+        if a.fases.em_pe is None or (a.medidas["tempo_subida"] or 0) > referencia.TEMPO_PLAUSIVEL:
             continue
         for n, v in a.medidas.items():
             if v is not None:

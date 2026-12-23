@@ -16,6 +16,11 @@ ARQUIVO = Path(__file__).parent / "referencia.json"
 JANELA_EM_PE = 0.4  # segundos logo depois de ficar em pe
 FAIXA = (10, 90)  # percentis que contam como "dentro do normal"
 
+TEMPO_PLAUSIVEL = 1.5  # subida mais longa que isso: camera lenta ou iniciante, nao serve de ideal
+# Erro das proprias medidas: so conta como fora do normal o que passa da faixa por mais que isso.
+# O do tempo foi medido contra 27 clipes anotados a mao; os outros sao estimativas.
+MARGEM = {"tempo_subida": 0.2, "quadril": 0.05, "ombro": 0.05, "dist_espuma": 0.5, "espuma_em_volta": 0.1}
+
 NOMES = {
     "tempo_subida": "tempo para ficar em pe (s)",
     "quadril": "altura do quadril ao ficar em pe (corpos)",
@@ -42,7 +47,10 @@ def medir(fases, onda, fps):
     m["quadril"] = _mediana(np.where(fases.pernas_confiaveis, fases.quadril * em_pe, np.nan), e, fim)
     m["ombro"] = _mediana(fases.ombro * em_pe, e, fim)
     perto = np.fmin(onda.dist_esq, onda.dist_dir)
-    m["dist_espuma"] = _mediana(perto, e, fim)
+    dist = _mediana(perto, e, fim)
+    # Sem espuma a vista nao quer dizer longe do pico: em 11 de 96 take-offs experientes
+    # ela estava la, colada no surfista, e a medida nao viu.
+    m["dist_espuma"] = dist if dist is not None and np.isfinite(dist) else None
     if fases.inicio_subida is not None:
         i = fases.inicio_subida
         m["tempo_subida"] = (e - i) / fps
@@ -126,7 +134,8 @@ class Referencia:
         faixa = self.faixa(nome)
         if valor is None or faixa is None:
             return None
-        return "abaixo" if valor < faixa[0] else "acima" if valor > faixa[1] else "dentro"
+        margem = MARGEM[nome]
+        return "abaixo" if valor < faixa[0] - margem else "acima" if valor > faixa[1] + margem else "dentro"
 
     def escolher_ghost(self, pose_em_pe):
         """Exemplo tecnicamente tipico e filmado do lado mais parecido. Devolve (exemplo, espelhar)."""

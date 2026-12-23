@@ -1,4 +1,5 @@
 """Transforma medidas em respostas curtas, e diz quando o video nao permite responder."""
+from .referencia import TEMPO_PLAUSIVEL
 
 DICAS = {
     ("tempo_subida", "acima"): "Você levou {v} s para ficar em pé; os experientes levam de {a} a {b} s. "
@@ -44,7 +45,7 @@ def avaliar(medidas, fases, referencia):
         faltou.append("Comparação: falta o arquivo surf/referencia.json.")
     else:
         momento = None
-        faltou.append("Momento na onda: não consegui ver direito onde a espuma está.")
+        faltou.append("Momento na onda: não vi espuma perto de você. Ou você está longe do pico, ou o vídeo não deixa ver.")
     if momento:
         faixa = referencia.faixa("dist_espuma") or (0, 0)
         respostas.append(MOMENTOS[momento].format(v=_n(medidas["dist_espuma"] or 0), a=_n(faixa[0]), b=_n(faixa[1])))
@@ -54,6 +55,8 @@ def avaliar(medidas, fases, referencia):
         if dica:
             a, b = referencia.faixa(nome)
             respostas.append(dica.format(v=_n(medidas[nome]), a=_n(a), b=_n(b)))
+            if nome == "tempo_subida" and medidas[nome] > TEMPO_PLAUSIVEL:
+                respostas[-1] += " (Se o vídeo está em câmera lenta, refaça com --lentidao.)"
     if medidas["tempo_subida"] is None:
         faltou.append("Tempo da subida: o vídeo não mostra a pessoa deitada antes de subir.")
     if medidas["quadril"] is None:

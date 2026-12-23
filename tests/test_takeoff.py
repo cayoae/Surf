@@ -133,3 +133,44 @@ def test_segue_a_mesma_pessoa_com_outra_na_cena():
     p = np.zeros((17, 3))
     trilhas = ligar_deteccoes([[(caixa(100 + 5 * i), p), (caixa(600), p)] for i in range(10)])
     assert sorted(len(t) for t in trilhas) == [10, 10]
+
+
+def test_espuma_nao_vista_nao_vira_cedo(ref):
+    t = takeoff()
+    f, n = dividir(t), len(t.caixas)
+    sem_espuma = O.Onda(None, np.full(n, np.inf), np.full(n, np.inf), np.zeros(n))
+    m = R.medir(f, sem_espuma, FPS)
+    r = relatorio.avaliar(m, f, ref)
+    assert m["dist_espuma"] is None and r["momento"] is None
+    assert any("não vi espuma" in x for x in r["nao_medido"])
+
+
+def test_diferenca_menor_que_o_erro_da_medida_nao_vira_critica(ref):
+    _, maximo = ref.faixa("tempo_subida")
+    assert ref.comparar("tempo_subida", maximo + 0.1) == "dentro"
+    assert ref.comparar("tempo_subida", maximo + 0.3) == "acima"
+
+
+def test_camera_lenta_nao_entra_no_ideal():
+    from construir_referencia import juntar
+    from surf.analise import Analise
+
+    def analise(subindo):
+        t = takeoff(subindo=subindo)
+        corpo, f = np.full(len(t.caixas), CORPO), dividir(t)
+        o = O.Onda(None, *[np.full(len(corpo), 0.1)] * 3)
+        return Analise([], t, corpo, f, o, R.medir(f, o, FPS))
+
+    medidas, exemplos = juntar([("normal", analise(10)), ("lento", analise(40))])
+    assert len(medidas["tempo_subida"]) == 1 and [x.nome for x in exemplos] == ["normal"]
+
+
+def test_desenha_o_video(ref):
+    from surf.video import ALTURA, LARGURA, RODAPE, Desenhista
+
+    t = takeoff()
+    f, corpo = dividir(t), np.full(len(t.caixas), CORPO)
+    o = O.Onda(None, *[np.full(len(corpo), 0.1)] * 3)
+    d = Desenhista(t, corpo, f, o, ref, relatorio.avaliar(R.medir(f, o, FPS), f, ref))
+    assert d.titulo[0][0] == "NA HORA"
+    assert d.quadro(cena()[0], f.em_pe).shape == (ALTURA + RODAPE, LARGURA, 3)
