@@ -10,6 +10,9 @@ modelos/
 # Videos enviados pela tela
 videos/
 
+# Versao do navegador montada
+web_pronta/
+
 # Resultados do analisar.py
 *_analise.json
 

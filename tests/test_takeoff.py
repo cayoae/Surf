@@ -206,3 +206,20 @@ def test_prefere_ghost_profissional_so_quando_o_angulo_combina(ref):
     assert ref.escolher_ghost(alvo)[0].nome == "pro_a"
     ref.exemplos = [base, replace(base, nome="pro_b", poses=outro_lado, profissional=True)]
     assert ref.escolher_ghost(alvo)[0].nome == "teste"
+
+
+def test_pose_no_navegador_volta_para_a_imagem():
+    from surf.pose_onnx import interpretar, preparar
+
+    entrada, volta = preparar(np.zeros((360, 640, 3), np.uint8), 448)
+    assert entrada.shape == (1, 3, 448, 448) and entrada[0, 0, 0, 0] == np.float32(114 / 255) and entrada[0, 0, 224, 224] == 0
+    escala, x, y, *_ = volta
+    pessoa = np.zeros(56, np.float32)
+    pessoa[:5] = 100 * escala + x, 200 * escala + y, 40 * escala, 80 * escala, 0.9
+    pessoa[5:8] = 100 * escala + x, 170 * escala + y, 0.8
+    repetida, fraca = pessoa.copy(), pessoa.copy()
+    repetida[4], fraca[4] = 0.5, 0.1
+    achados = interpretar(np.stack([fraca, repetida, pessoa], 1)[None], volta)
+    assert len(achados) == 1
+    np.testing.assert_allclose(achados[0][0], [80, 160, 120, 240], atol=1e-3)
+    np.testing.assert_allclose(achados[0][1][0], [100, 170, 0.8], atol=1e-3)

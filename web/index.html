@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Surf Analyzer</title>
+<meta name="claude:search" content="Ferramenta que analisa o take-off de um surfista em vídeo. A pessoa escolhe um vídeo filmado de lado, marca o trecho da onda e vê o ghost de um surfista experiente por cima, com o veredito cedo, na hora ou tarde, medidas e dicas. Tela escura com vídeo e botões verdes. Também: análise de surfe, pop-up, drop.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/* As mesmas cores do video de resultado: voce em branco, o ideal em verde. */
+:root {
+  --fundo: #101820; --painel: #18242f; --linha: #2c3c4a; --texto: #f3f7f9; --fraco: #a3b5c3;
+  --verde: #5ae678; --amarelo: #ffbe3c; --azul: #6aa5ea; --vermelho: #ff7466;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; margin: 0; min-width: 0; }
+[hidden] { display: none !important; }
+body { background: var(--fundo); color: var(--texto); font: 17px/1.5 system-ui, "Segoe UI", Roboto, sans-serif; }
+a { color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--azul); outline-offset: 2px; }
+.pagina { max-width: 1080px; margin: 0 auto; padding: 0 20px 64px; }
+header { padding: 20px 0; }
+header a { font-weight: 700; text-decoration: none; }
+h1 { font-size: clamp(30px, 5vw, 46px); line-height: 1.1; letter-spacing: -.02em; text-wrap: balance; max-width: 18ch; }
+h2 { font-size: 20px; line-height: 1.3; margin-bottom: 12px; }
+.fraco { color: var(--fraco); }
+.pequeno { font-size: 15px; }
+.lado-a-lado { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: center; margin: 32px 0 56px; }
+.lado-a-lado p { margin-top: 16px; max-width: 42ch; }
+.botao { display: inline-block; text-decoration: none; background: var(--verde); color: #08210f; border: 0; border-radius: 10px; padding: 12px 22px; font-weight: 700; cursor: pointer; }
+.botao:hover { background: #7bef94; }
+.botao:disabled { background: var(--linha); color: var(--fraco); cursor: default; }
+.botao.leve { background: none; color: var(--texto); border: 1px solid var(--linha); font-weight: 500; padding: 9px 16px; min-height: 44px; }
+.botao.leve:hover { border-color: var(--fraco); }
+.botao.leve[aria-pressed=true] { background: var(--texto); color: var(--fundo); border-color: var(--texto); }
+.soltar { display: grid; place-items: center; align-content: center; gap: 14px; text-align: center; min-height: 270px; padding: 28px; border: 2px dashed #46606f; border-radius: 16px; background: var(--painel); cursor: pointer; }
+.soltar:hover, .soltar.sobre { border-color: var(--verde); }
+.soltar:focus-within { outline: 3px solid var(--azul); outline-offset: 2px; }
+.soltar input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.dicas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; padding: 0; list-style: none; border-top: 1px solid var(--linha); padding-top: 24px; margin-bottom: 56px; }
+.dicas b { display: block; }
+.bom { color: var(--verde); } .ruim { color: var(--vermelho); }
+video { display: block; width: 100%; border-radius: 12px; background: #000; }
+#previa { max-height: 56vh; }
+.exemplos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-bottom: 56px; }
+.exemplos button { padding: 0 0 12px; border: 1px solid var(--linha); border-radius: 12px; background: var(--painel); overflow: hidden; cursor: pointer; text-align: left; }
+.exemplos button:hover { border-color: var(--verde); }
+.exemplos img { display: block; width: 100%; aspect-ratio: 16/9; object-fit: cover; margin-bottom: 10px; }
+.exemplos span { display: block; padding: 0 14px; }
+#saida { cursor: pointer; display: block; width: 100%; height: auto; border-radius: 12px; background: #000; }
+#sem-previa { margin-bottom: 20px; }
+input[type=range] { flex: 1 1 100%; accent-color: var(--verde); height: 28px; margin: 0; cursor: pointer; }
+.trilho { position: relative; height: 12px; border-radius: 6px; background: var(--linha); margin: 18px 0 14px; }
+.trilho i { position: absolute; top: 0; bottom: 0; border-radius: 6px; background: var(--amarelo); }
+.trilho b { position: absolute; top: -5px; width: 3px; height: 22px; background: var(--texto); }
+.linha { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: end; }
+.campo { display: grid; gap: 6px; }
+.campo span { font-size: 15px; color: var(--fraco); }
+.campo div { display: flex; gap: 8px; }
+input[type=number], select, textarea { background: var(--painel); border: 1px solid #46606f; border-radius: 10px; padding: 9px 12px; }
+input[type=number] { width: 96px; }
+textarea { width: 100%; min-height: 76px; resize: vertical; }
+.aviso { color: var(--vermelho); margin-top: 16px; }
+.centro { max-width: 560px; margin: 12vh auto 0; }
+progress { width: 100%; height: 14px; margin: 22px 0 10px; appearance: none; border: 0; border-radius: 7px; overflow: hidden; background: var(--linha); }
+progress::-webkit-progress-bar { background: var(--linha); }
+progress::-webkit-progress-value { background: var(--amarelo); transition: width .4s; }
+progress::-moz-progress-bar { background: var(--amarelo); }
+.resultado { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 36px; align-items: start; }
+.controles { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; align-items: center; }
+#veredito { font-size: clamp(30px, 4vw, 42px); line-height: 1.1; letter-spacing: -.02em; max-width: none; }
+.frases { padding: 0; list-style: none; margin: 16px 0 28px; display: grid; gap: 14px; }
+.bloco { border-top: 1px solid var(--linha); padding-top: 20px; margin-top: 28px; }
+table { width: 100%; border-collapse: collapse; font-size: 16px; font-variant-numeric: tabular-nums; }
+th { text-align: left; font-weight: 500; color: var(--fraco); font-size: 15px; }
+th, td { padding: 9px 12px 9px 0; border-bottom: 1px solid var(--linha); vertical-align: top; }
+@media (max-width: 560px) { .exemplos { grid-template-columns: 1fr; } }
+@media (max-width: 800px) {
+  .lado-a-lado, .resultado { grid-template-columns: minmax(0, 1fr); gap: 28px; margin-top: 16px; }
+  .dicas { grid-template-columns: 1fr; gap: 14px; }
+  .soltar { min-height: 200px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="pagina">
+  <header><b>Surf Analyzer</b></header>
+
+  <main id="inicio">
+    <div class="lado-a-lado">
+      <div>
+        <h1>Seu drop, com um surfista experiente por cima</h1>
+        <p class="fraco">Envie um vídeo filmado de lado. Você vê se subiu cedo, na hora ou tarde, quanto demorou e o que mudar.</p>
+      </div>
+      <label class="soltar" id="soltar">
+        <input type="file" id="arquivo" accept="video/*,.mov,.mp4,.m4v,.webm">
+        <span class="botao">Escolher vídeo</span>
+        <span class="fraco">ou arraste o arquivo para cá</span>
+      </label>
+    </div>
+    <h2>Sem vídeo agora? Teste com um destes</h2>
+    <div class="exemplos" id="exemplos"></div>
+    <ul class="dicas">
+      <li><b>Filme de lado</b><span class="fraco">Da areia ou da água, com a onda aparecendo.</span></li>
+      <li><b>Comece antes</b><span class="fraco">A pessoa ainda deitada na prancha.</span></li>
+      <li><b>Use o zoom</b><span class="fraco">Quanto maior ela aparece, melhor a medida.</span></li>
+    </ul>
+    <p class="fraco pequeno">A análise roda no seu próprio aparelho. O vídeo não é enviado para lugar nenhum.</p>
+  </main>
+
+  <main id="preparar" hidden>
+    <h2>Marque o trecho da onda</h2>
+    <p class="fraco" style="margin-bottom:16px">Do momento em que a pessoa ainda está deitada até um pouco depois de ficar em pé. <span id="limite"></span></p>
+    <video id="previa" controls muted playsinline></video>
+    <p id="sem-previa" class="aviso" hidden>Este navegador não abre este formato de vídeo. Se veio de um iPhone, tente no Safari ou no Edge, ou grave com a opção “Mais compatível” em Ajustes, Câmera, Formatos.</p>
+    <div class="trilho" id="trilho"><i></i><b></b></div>
+    <div class="linha">
+      <div class="campo"><span id="r-inicio">Começa (segundos)</span><div>
+        <input type="number" id="ini" min="0" step="0.1" value="0" aria-labelledby="r-inicio">
+        <button class="botao leve" id="marca-ini">Usar este ponto</button></div></div>
+      <div class="campo"><span id="r-fim">Termina (segundos)</span><div>
+        <input type="number" id="fim" min="0" step="0.1" value="10" aria-labelledby="r-fim">
+        <button class="botao leve" id="marca-fim">Usar este ponto</button></div></div>
+      <label class="campo"><span>O vídeo está em câmera lenta?</span>
+        <select id="lentidao">
+          <option value="1">Não, velocidade normal</option>
+          <option value="2">Sim, 2 vezes mais lento</option>
+          <option value="4">Sim, 4 vezes mais lento</option>
+          <option value="5">Sim, 5 vezes mais lento</option>
+          <option value="8">Sim, 8 vezes mais lento</option>
+        </select></label>
+    </div>
+    <p class="aviso" id="erro-preparar" role="alert" hidden></p>
+    <div class="controles" style="margin-top:24px">
+      <button class="botao" id="analisar">Analisar</button>
+      <button class="botao leve recomecar">Escolher outro vídeo</button>
+    </div>
+  </main>
+
+  <main id="andamento" hidden>
+    <div class="centro">
+      <h2 id="etapa" aria-live="polite"></h2>
+      <progress id="barra" max="1" value="0" aria-labelledby="etapa"></progress>
+      <p class="fraco" id="resta"></p>
+    </div>
+  </main>
+
+  <main id="falhou" hidden>
+    <div class="centro">
+      <h2>Não deu para analisar</h2>
+      <p id="motivo" style="margin-bottom:24px"></p>
+      <button class="botao recomecar">Tentar outro vídeo</button>
+    </div>
+  </main>
+
+  <main id="pronto" hidden>
+    <div class="resultado">
+      <div>
+        <canvas id="saida" width="1280" height="850" role="img" aria-label="Seu vídeo com o ghost do surfista experiente por cima"></canvas>
+        <div class="controles">
+          <input type="range" id="posicao" min="0" max="1" step="1" value="0" aria-label="Posição no vídeo">
+          <button class="botao leve" id="tocar">Pausar</button>
+          <button class="botao leve" id="volta" aria-label="Voltar um quadro">◀ Quadro</button>
+          <button class="botao leve" id="avanca" aria-label="Avançar um quadro">Quadro ▶</button>
+          <button class="botao leve velocidade" data-v="1">Lento</button>
+          <button class="botao leve velocidade" data-v="0.4">Bem lento</button>
+          <button class="botao leve velocidade" data-v="2">Normal</button>
+        </div>
+      </div>
+      <div>
+        <h1 id="veredito"></h1>
+        <ul class="frases" id="frases"></ul>
+        <div id="nao-medido-bloco"><h2>O que este vídeo não deixou medir</h2><ul class="frases fraco" id="nao-medido"></ul></div>
+      </div>
+    </div>
+    <section class="bloco" id="medidas-bloco">
+      <h2>As medidas</h2>
+      <table><thead><tr><th>O que</th><th>Você</th><th>Surfistas experientes</th></tr></thead><tbody id="medidas"></tbody></table>
+    </section>
+    <section class="bloco">
+      <h2>E para você, como foi a subida?</h2>
+      <p class="fraco" style="margin-bottom:14px">Sua resposta e as medidas acima ficam guardadas para corrigir o programa quando ele erra. O vídeo não vai junto.</p>
+      <div class="controles" id="opinioes">
+        <button class="botao leve" data-o="cedo">Cedo ou longe do pico</button>
+        <button class="botao leve" data-o="na_hora">Na hora</button>
+        <button class="botao leve" data-o="tarde">Tarde</button>
+        <button class="botao leve" data-o="nao_sei">Não sei</button>
+      </div>
+      <div id="detalhe" hidden style="margin-top:16px;max-width:560px">
+        <label class="campo"><span>Quer contar mais? (opcional)</span><textarea id="comentario"></textarea></label>
+        <div class="controles"><button class="botao leve" id="guardar">Guardar comentário</button><span class="fraco" id="guardado" role="status"></span></div>
+      </div>
+    </section>
+    <p style="margin-top:36px"><button class="botao recomecar">Analisar outro vídeo</button></p>
+  </main>
+</div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const TELAS = ["inicio", "preparar", "andamento", "falhou", "pronto"];
+const VEREDITO = { tarde: ["Tarde", "ruim"], cedo: ["Cedo ou longe do pico", "ruim"], na_hora: ["Na hora", "bom"] };
+const ETAPAS = { "procurando o surfista": "Procurando o surfista", "medindo o corpo": "Medindo o corpo", "desenhando o ghost": "Desenhando o ghost" };
+const EXEMPLOS = [["iniciante", "Iniciante na espuma"], ["experiente", "Surfista experiente"], ["pico", "Outro ângulo, no pico"]];
+const LIMITE = 8, FPS = 15, LADO = 1280;   // segundos reais, quadros por segundo, pixels
+let nome = "", origem = null, partida = null, atual = null, motor = null, preparo = { fracao: 0, pronto: false }, analisando = false, lendo = false;
+
+const virgula = (n, casas = 1) => n.toFixed(casas).replace(".", ",");
+const mostrar = tela => { TELAS.forEach(t => $(t).hidden = t !== tela); tocar(false); $("previa").pause(); window.scrollTo(0, 0); };
+const el = (tag, texto, classe) => { const e = document.createElement(tag); e.textContent = texto; if (classe) e.className = classe; return e; };
+const falhou = texto => { analisando = false; $("motivo").textContent = texto; mostrar("falhou"); };
+
+/* ---- motor: comeca a baixar assim que a pagina abre ---- */
+function ligarMotor() {
+  motor = new Worker("motor.js", { type: "module" });
+  preparo = { fracao: 0, pronto: false };
+  const naoAbriu = erro => { preparo.erro = `O programa não abriu neste navegador. Tente no Chrome ou no Edge do computador. (${erro})`; if (analisando) falhou(preparo.erro); };
+  motor.onerror = e => naoAbriu(e.message || "sem detalhe");
+  motor.onmessage = ({ data }) => {
+    if (data.tipo === "baixando") { preparo.fracao = data.fracao; if (analisando && !lendo) mostrarPreparo(); }
+    if (data.tipo === "pronto") { preparo.pronto = true; if (analisando && !lendo) progresso("Procurando o surfista", null, ""); }
+    if (data.tipo === "falhou") naoAbriu(data.erro);
+    if (!analisando) return;
+    if (data.tipo === "andamento") andamento(data);
+    if (data.tipo === "erro") falhou("Algo deu errado na análise: " + data.erro);
+    if (data.tipo === "resultado") data.resposta ? resultado(data.resposta) : falhou("Não encontrei nenhum surfista neste trecho. Tente outro trecho, ou um vídeo em que a pessoa apareça maior.");
+  };
+}
+const mostrarPreparo = () => progresso("Preparando o programa", preparo.fracao < 1 ? preparo.fracao : null, "Só na primeira vez: ele baixa uns 150 MB.");
+
+/* ---- inicio ---- */
+$("exemplos").append(...EXEMPLOS.map(([id, texto]) => {
+  const b = document.createElement("button"), img = document.createElement("img");
+  img.src = `exemplos/${id}.jpg`; img.alt = ""; b.id = "ex-" + id;
+  b.append(img, el("span", texto));
+  b.onclick = async () => abrir(await (await fetch(`exemplos/${id}.mp4`)).blob(), texto);
+  return b;
+}));
+document.querySelectorAll(".recomecar").forEach(b => b.onclick = () => { $("arquivo").value = ""; mostrar("inicio"); });
+
+function abrir(blob, titulo) {
+  if (!blob) return;
+  nome = titulo;
+  if (origem) URL.revokeObjectURL(origem);
+  origem = URL.createObjectURL(blob);
+  const semPrevia = sim => { $("sem-previa").hidden = !sim; $("previa").hidden = $("trilho").hidden = sim; $("analisar").disabled = sim; };
+  semPrevia(false);
+  $("ini").value = 0; $("fim").value = LIMITE; $("lentidao").value = 1; $("erro-preparar").hidden = true;
+  const v = $("previa");
+  v.onerror = () => semPrevia(true);
+  v.onloadedmetadata = () => {
+    if (!v.videoWidth) return semPrevia(true);
+    if (isFinite(v.duration)) $("fim").value = Math.min(v.duration, LIMITE).toFixed(1);
+    trecho();
+  };
+  v.src = origem;
+  mostrar("preparar"); trecho();
+}
+$("arquivo").onchange = e => abrir(e.target.files[0], e.target.files[0]?.name);
+["dragover", "dragleave", "drop"].forEach(tipo => $("soltar").addEventListener(tipo, e => {
+  e.preventDefault();
+  $("soltar").classList.toggle("sobre", tipo === "dragover");
+  if (tipo === "drop") abrir(e.dataTransfer.files[0], e.dataTransfer.files[0]?.name);
+}));
+
+/* ---- marcar o trecho ---- */
+function trecho() {
+  const v = $("previa"), a = +$("ini").value, b = +$("fim").value, lento = +$("lentidao").value, total = v.duration;
+  $("limite").textContent = `No máximo ${LIMITE * lento} segundos.`;
+  if (isFinite(total) && total) {
+    const [faixa, agulha] = $("trilho").children;
+    faixa.style.left = 100 * Math.min(a / total, 1) + "%";
+    faixa.style.right = 100 * Math.max(1 - b / total, 0) + "%";
+    agulha.style.left = 100 * v.currentTime / total + "%";
+  }
+  const real = (Math.min(b, total || b) - a) / lento;
+  return !(b > a) ? "O fim precisa vir depois do começo."
+    : isFinite(total) && a >= total ? "O começo está depois do fim do vídeo."
+    : real < 1.5 ? "O trecho está curto demais. Inclua a pessoa deitada e depois em pé."
+    : real > LIMITE + .05 ? `O trecho está longo demais. O máximo é ${LIMITE * lento} segundos.` : null;
+}
+["ini", "fim", "lentidao"].forEach(id => $(id).addEventListener("input", () => { trecho(); $("erro-preparar").hidden = true; }));
+$("previa").addEventListener("timeupdate", trecho);
+$("marca-ini").onclick = () => { $("ini").value = $("previa").currentTime.toFixed(1); trecho(); };
+$("marca-fim").onclick = () => { $("fim").value = $("previa").currentTime.toFixed(1); trecho(); };
+
+/* ---- analisar ---- */
+async function lerQuadros() {
+  // Pula de ponto em ponto do video e copia a imagem: 15 por segundo real.
+  const v = document.createElement("video"), lento = +$("lentidao").value;
+  v.muted = v.playsInline = true; v.preload = "auto"; v.src = origem;
+  await new Promise((ok, falha) => { v.onloadeddata = ok; v.onerror = () => falha(new Error("Não consegui abrir este vídeo.")); });
+  const inicio = +$("ini").value, fim = Math.min(+$("fim").value, v.duration || Infinity), passo = lento / FPS;
+  const escala = Math.min(1, LADO / Math.max(v.videoWidth, v.videoHeight));
+  const tela = document.createElement("canvas");
+  const largura = tela.width = Math.round(v.videoWidth * escala / 2) * 2, altura = tela.height = Math.round(v.videoHeight * escala / 2) * 2;
+  const c = tela.getContext("2d", { willReadFrequently: true }), total = Math.floor((fim - inicio) / passo);
+  for (let i = 0; i < total; i++) {
+    progresso("Lendo o vídeo", i / total, "");
+    const chegou = new Promise((ok, falha) => { v.onseeked = ok; setTimeout(falha, 8000, new Error("O navegador travou ao ler o vídeo.")); });
+    v.currentTime = inicio + (i + .5) * passo;
+    await chegou;
+    c.drawImage(v, 0, 0, largura, altura);
+    const quadro = c.getImageData(0, 0, largura, altura).data;
+    motor.postMessage({ quadro, largura, altura, primeiro: i === 0 }, [quadro.buffer]);
+  }
+  v.removeAttribute("src"); v.load();
+}
+
+$("analisar").onclick = async () => {
+  const problema = trecho();
+  if (problema) { $("erro-preparar").textContent = problema; $("erro-preparar").hidden = false; return; }
+  if (preparo.erro) return falhou(preparo.erro);
+  analisando = true; partida = null;
+  mostrar("andamento"); progresso("Lendo o vídeo", 0, "");
+  lendo = true;
+  try { await lerQuadros(); } catch (e) { return falhou(e.message); } finally { lendo = false; }
+  if (!analisando) return;
+  if (!preparo.pronto) mostrarPreparo(); else progresso("Procurando o surfista", null, "");
+  motor.postMessage({ fps: FPS });
+};
+
+function progresso(etapa, fracao, resta) {
+  if ($("etapa").textContent !== etapa) $("etapa").textContent = etapa;
+  fracao == null ? $("barra").removeAttribute("value") : $("barra").value = fracao;
+  $("resta").textContent = resta;
+}
+function andamento({ etapa, fracao }) {
+  let resta = "";
+  partida ??= { quando: Date.now(), fracao };
+  const andou = fracao - partida.fracao, segundos = (Date.now() - partida.quando) / 1000;
+  if (andou > .08 && segundos > 3) {
+    const falta = segundos / andou * (1 - fracao);
+    resta = falta < 8 ? "Quase lá." : falta < 90 ? `Faltam uns ${Math.ceil(falta / 5) * 5} segundos.` : `Faltam uns ${Math.round(falta / 60)} minutos.`;
+  }
+  progresso(ETAPAS[etapa] || "Analisando", fracao, resta);
+}
+
+/* ---- resultado ---- */
+const MEDIDAS = {
+  tempo_subida: ["Tempo para ficar em pé", n => virgula(n) + " s"],
+  dist_espuma: ["Distância até a espuma", n => n < .05 ? "colada" : virgula(n) + " corpo"],
+  espuma_em_volta: ["Espuma em volta ao começar a subir", n => Math.round(100 * n) + "%"],
+  quadril: ["Quadril em pé, comparado à altura", n => Math.round(100 * n) + "%"],
+  ombro: ["Ombro em pé, comparado à altura", n => Math.round(100 * n) + "%"],
+};
+async function resultado({ relatorio: r, quadros }) {
+  const imagens = await Promise.all(quadros.map(q => createImageBitmap(new Blob([q], { type: "image/jpeg" }))));
+  analisando = false;
+  atual?.imagens.forEach(i => i.close());
+  atual = { r, imagens, fps: r.quadros_por_segundo, quadro: 0, id: "s" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) };
+  const [titulo, classe] = VEREDITO[r.momento] || ["Sem veredito", "fraco"];
+  $("veredito").textContent = titulo; $("veredito").className = classe;
+  // A frase do momento repete o titulo antes dos dois-pontos.
+  $("frases").replaceChildren(...r.respostas.map((t, i) => el("li", i === 0 && r.momento ? t.replace(/^[^:]+: (.)/, (_, c) => c.toUpperCase()) : t)));
+  $("nao-medido").replaceChildren(...r.nao_medido.map(t => el("li", t)));
+  $("nao-medido-bloco").hidden = !r.nao_medido.length;
+  const linhas = Object.entries(MEDIDAS).filter(([n]) => r.medidas[n] != null).map(([n, [rotulo, escrever]]) => {
+    const tr = document.createElement("tr"), fora = ["acima", "abaixo"].includes(r.comparacao[n]), f = r.faixas[n];
+    const curto = x => escrever(x).replace(/ (s|corpo)$/, "");
+    tr.append(el("td", rotulo), el("td", escrever(r.medidas[n]), fora ? "ruim" : ""), el("td", f ? `${curto(f[0])} a ${escrever(f[1])}` : "", "fraco"));
+    return tr;
+  });
+  $("medidas").replaceChildren(...linhas);
+  $("medidas-bloco").hidden = !linhas.length;
+  marcarOpiniao(null); $("comentario").value = ""; $("guardado").textContent = "";
+  $("saida").width = imagens[0].width; $("saida").height = imagens[0].height;
+  $("posicao").max = imagens.length - 1;
+  mostrar("pronto"); velocidade(1); desenhar(0); tocar(true);
+}
+
+/* ---- tocador: o resultado sao imagens, uma por quadro ---- */
+let tocando = false, ritmo = 1, ultimo = 0;
+function desenhar(i) {
+  atual.quadro = (i + atual.imagens.length) % atual.imagens.length;
+  $("saida").getContext("2d").drawImage(atual.imagens[atual.quadro], 0, 0);
+  $("posicao").value = atual.quadro;
+}
+function passar(agora) {
+  if (!tocando) return;
+  if (agora - ultimo >= 1000 / (atual.fps * ritmo)) { ultimo = agora; desenhar(atual.quadro + 1); }
+  requestAnimationFrame(passar);
+}
+function tocar(sim) {
+  if (sim === tocando) return;
+  tocando = sim; $("tocar").textContent = sim ? "Pausar" : "Tocar";
+  if (sim) { ultimo = performance.now(); requestAnimationFrame(passar); }
+}
+function velocidade(x) {
+  ritmo = x;
+  document.querySelectorAll(".velocidade").forEach(b => b.setAttribute("aria-pressed", +b.dataset.v === x));
+}
+document.querySelectorAll(".velocidade").forEach(b => b.onclick = () => velocidade(+b.dataset.v));
+$("tocar").onclick = $("saida").onclick = () => tocar(!tocando);
+$("volta").onclick = () => { tocar(false); desenhar(atual.quadro - 1); };
+$("avanca").onclick = () => { tocar(false); desenhar(atual.quadro + 1); };
+$("posicao").oninput = () => { tocar(false); desenhar(+$("posicao").value); };
+
+/* ---- opiniao ---- */
+function marcarOpiniao(o) {
+  $("opinioes").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.o === o));
+  $("detalhe").hidden = !o;
+}
+async function guardar(momento) {
+  const { id, r } = atual;
+  atual.opiniao = momento; marcarOpiniao(momento); $("guardado").textContent = "Guardando…";
+  try {
+    const db = await window.claude?.use("db");
+    if (!db) throw 0;
+    await db.doc("opinioes/" + id).set({ video: nome, quando: new Date().toISOString(), opiniao: momento, comentario: $("comentario").value.slice(0, 1000), veredito: r.momento, medidas: r.medidas });
+    $("guardado").textContent = "Guardado.";
+  } catch { $("guardado").textContent = "Não consegui guardar. Conte sua opinião para o Claude na conversa."; }
+}
+$("opinioes").onclick = e => e.target.dataset.o && guardar(e.target.dataset.o);
+$("guardar").onclick = () => guardar(atual.opiniao);
+
+ligarMotor();
+}
+</script>
+</body>
+</html>

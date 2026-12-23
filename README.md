@@ -9,6 +9,15 @@ Você filma alguém pegando uma onda, **de lado**, e o programa responde três c
 O resultado é um vídeo em câmera lenta com o esqueleto da pessoa (branco), o **ghost** de um surfista
 experiente no mesmo instante (verde) e uma seta até a espuma: verde se a distância é de experiente, vermelha se não.
 
+## Usar no navegador, sem instalar nada
+
+`web/` é uma página que roda este mesmo Python dentro do navegador: o vídeo não sai do aparelho. `python montar_web.py`
+junta tudo em `web_pronta/`, uma pasta de arquivos comuns que qualquer hospedagem simples serve. Use Chrome ou Edge no
+computador. Na primeira vez a página baixa uns 150 MB, e uma onda de 5 segundos leva cerca de 1 minuto.
+
+Para caber no navegador ela usa um modelo de pose menor. Em 14 take-offs, deu o mesmo veredito que o programa completo
+em 12. O tempo de subida é a medida mais frágil: num vídeo muito comprimido ele pode sair bem errado.
+
 ## Usar a tela no Windows
 
 1. Instale o [Python](https://www.python.org/downloads/) (3.13 ou mais novo). Na instalação, marque **Add python.exe to PATH**.
@@ -67,6 +76,7 @@ python construir_referencia.py pasta_com_clipes --fonte "de onde vieram"
 | `surf/relatorio.py` | transforma medidas em frases |
 | `surf/video.py` | desenha o vídeo final |
 | `surf/analise.py` | junta os passos acima, do vídeo ao resultado |
-| `surf/servidor.py` e `tela/index.html` | a tela |
+| `surf/servidor.py` e `tela/index.html` | a tela instalada no computador |
+| `web/`, `surf/pose_onnx.py` e `montar_web.py` | a página que roda sem instalar |
 
 Testes: `python -m pytest tests`

@@ -19,6 +19,7 @@ ESQUELETO = [
 LADO_BUSCA = 640  # imagem inteira, so para achar o surfista
 LADO_RECORTE = 448  # recorte ampliado em volta dele, para a pose
 MAX_LACUNA = 6  # quadros seguidos sem ver o surfista antes de desistir dele
+LOTE = 12  # quantas deteccoes pedir por vez; o navegador divide o lote entre os nucleos
 FPS_ANALISE = 15.0  # um pop-up dura cerca de 1 s; mais que isso so gasta tempo
 
 
@@ -153,8 +154,23 @@ class DetectorYolo:
         return self._rodar(self._pose, recorte, LADO_RECORTE)
 
 
-def _pose_no_recorte(detector, quadro, caixa, folga, tamanho=None):
-    """Pose num recorte ampliado em volta de `caixa`. Ajuda muito quando o surfista esta longe."""
+# As funcoes abaixo nao chamam o detector: elas *pedem* deteccoes com `yield`, em listas de (tipo, imagem), e
+# recebem as respostas na mesma ordem. Assim o mesmo codigo roda aqui e no navegador, onde o detector e assincrono.
+
+
+def resolver(gerador, detector):
+    """Roda um dos geradores abaixo com um detector comum e devolve o que ele devolver."""
+    respostas = None
+    while True:
+        try:
+            pedidos = gerador.send(respostas)
+        except StopIteration as fim:
+            return fim.value
+        respostas = [getattr(detector, tipo)(imagem) for tipo, imagem in pedidos]
+
+
+def _recortar(quadro, caixa, folga, tamanho=None):
+    """Recorte ampliado em volta de `caixa`, e como voltar dele para o quadro. Ajuda quando o surfista esta longe."""
     alt, larg = quadro.shape[:2]
     cx, cy = (caixa[0] + caixa[2]) / 2, (caixa[1] + caixa[3]) / 2
     tamanho = tamanho or max(caixa[2] - caixa[0], caixa[3] - caixa[1])
@@ -165,8 +181,14 @@ def _pose_no_recorte(detector, quadro, caixa, folga, tamanho=None):
         return None
     escala = LADO_RECORTE / max(x1 - x0, y1 - y0)
     recorte = cv2.resize(quadro[y0:y1, x0:x1], None, fx=escala, fy=escala, interpolation=cv2.INTER_CUBIC)
+    return recorte, (escala, x0, y0, cx, cy, tamanho)
+
+
+def _escolher(poses, volta):
+    """A pose mais perto do centro do recorte, ja em pontos do quadro. None = nenhuma serve."""
+    escala, x0, y0, cx, cy, tamanho = volta
     melhor, menor = None, 0.5
-    for c, p in detector.pose(recorte):
+    for c, p in poses:
         c = c / escala + np.array([x0, y0, x0, y0])
         dist = np.hypot((c[0] + c[2]) / 2 - cx, (c[1] + c[3]) / 2 - cy) / tamanho
         maior = max(c[2] - c[0], c[3] - c[1]) / tamanho
@@ -177,7 +199,7 @@ def _pose_no_recorte(detector, quadro, caixa, folga, tamanho=None):
     return melhor
 
 
-def _completar(trilha, detector, quadros, avisar):
+def _completar(trilha, quadros, avisar):
     """Refina a pose nos quadros achados e procura o surfista nos que faltam.
 
     Deitado ele e pequeno e baixo, e a busca na imagem inteira costuma perde-lo.
@@ -186,11 +208,13 @@ def _completar(trilha, detector, quadros, avisar):
     achados = np.flatnonzero(trilha.visivel)
     maior = np.max(trilha.caixas[:, 2:] - trilha.caixas[:, :2], axis=1)
     tamanho = np.interp(np.arange(len(maior)), achados, maior[achados])
-    for k, t in enumerate(achados):
+    for k in range(0, len(achados), LOTE):
         avisar(k / len(quadros))
-        novo = _pose_no_recorte(detector, quadros[t], trilha.caixas[t], 2.0)
-        if novo is not None:
-            trilha.caixas[t], trilha.pontos[t] = novo
+        lote = [(t, *r) for t in achados[k:k + LOTE] if (r := _recortar(quadros[t], trilha.caixas[t], 2.0))]
+        for (t, _, volta), poses in zip(lote, (yield [("pose", recorte) for _, recorte, _ in lote])):
+            novo = _escolher(poses, volta)
+            if novo is not None:
+                trilha.caixas[t], trilha.pontos[t] = novo
     for ordem, passo in ((range(achados[-1], -1, -1), 1), (range(achados[0], len(quadros)), -1)):
         falhas = 0
         for t in ordem:
@@ -201,7 +225,8 @@ def _completar(trilha, detector, quadros, avisar):
             if falhas >= MAX_LACUNA or not 0 <= vizinho < len(quadros) or not trilha.visivel[vizinho]:
                 falhas += 1
                 continue
-            novo = _pose_no_recorte(detector, quadros[t], trilha.caixas[vizinho], 2.6, tamanho[t])
+            recorte = _recortar(quadros[t], trilha.caixas[vizinho], 2.6, tamanho[t])
+            novo = _escolher((yield [("pose", recorte[0])])[0], recorte[1]) if recorte else None
             if novo is None:
                 falhas += 1
             else:
@@ -209,15 +234,15 @@ def _completar(trilha, detector, quadros, avisar):
                 falhas = 0
 
 
-def acompanhar(quadros, fps, detector, avisar=lambda etapa, fracao: None):
-    """Devolve a Trilha do surfista que pega a onda neste trecho, ou None.
+def acompanhar(quadros, fps, avisar=lambda etapa, fracao: None):
+    """Gerador: devolve a Trilha do surfista que pega a onda neste trecho, ou None.
 
     avisar(etapa, fracao) e chamado durante o trabalho, com fracao de 0 a 1.
     """
     deteccoes = []
-    for t, q in enumerate(quadros):
+    for t in range(0, len(quadros), LOTE):
         avisar("procurando o surfista", 0.25 * t / len(quadros))
-        deteccoes.append(detector.buscar(q))
+        deteccoes += yield [("buscar", q) for q in quadros[t:t + LOTE]]
     altura, largura = quadros[0].shape[:2]
     candidatas = []
     for ligada in ligar_deteccoes(deteccoes):
@@ -232,7 +257,7 @@ def acompanhar(quadros, fps, detector, avisar=lambda etapa, fracao: None):
     if not candidatas:
         return None
     principal = max(candidatas, key=_interesse)
-    _completar(principal, detector, quadros, lambda f: avisar("medindo o corpo", 0.25 + 0.75 * f))
+    yield from _completar(principal, quadros, lambda f: avisar("medindo o corpo", 0.25 + 0.75 * f))
     return principal
 
 

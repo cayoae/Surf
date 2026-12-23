@@ -5,7 +5,6 @@ from functools import lru_cache
 from pathlib import Path
 
 import cv2
-import matplotlib
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
@@ -23,8 +22,8 @@ TITULOS = {"tarde": "TARDE", "cedo": "CEDO OU LONGE DO PICO", "na_hora": "NA HOR
 
 @lru_cache
 def _fonte(tamanho):
-    # A fonte padrao do Pillow nao tem acentos; a DejaVu vem junto com o matplotlib.
-    return ImageFont.truetype(str(Path(matplotlib.get_data_path()) / "fonts/ttf/DejaVuSans.ttf"), tamanho)
+    # A fonte padrao do Pillow nao tem acentos. A DejaVu e livre para distribuir.
+    return ImageFont.truetype(str(Path(__file__).with_name("DejaVuSans.ttf")), tamanho)
 
 
 def _ghost_no_tempo(exemplo, espelhar, segundos):

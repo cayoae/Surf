@@ -35,9 +35,12 @@ Sem instrutor por enquanto, o "ideal" vem de profissionais.
 2. [ ] Videos de iniciantes com erros visiveis (cedo, tarde, longe do pico), para testar se o programa percebe. A tela
    guarda a opiniao de quem envia, que serve de gabarito
 3. [ ] Acertar melhor o inicio da subida, com mais clipes anotados a mao
-4. [ ] Testar o `abrir_tela.bat` num Windows de verdade. Depois, decidir se a tela vai para a internet (exige servidor pago)
-5. [ ] Decidir a licenca do modelo de pose: a do YOLO (AGPL) exige versao paga em produto comercial fechado
-6. [ ] So depois: outras manobras e nivel do surfista
+4. [ ] Confirmar que a pagina sem instalacao (`web/`) funciona bem no computador do dono do projeto. Se sim, apagar a
+   versao instalada (`abrir_tela.*`, `surf/servidor.py`, `tela/`): as duas fazem o mesmo
+5. [ ] Pagina mais precisa e rapida: usar a placa de video (WebGPU) permite o modelo de pose grande. Hoje o pequeno erra
+   mais: num clipe de iniciante comprimido mediu 0,6 s de subida onde o grande mede 2,7 s
+6. [ ] Decidir a licenca do modelo de pose: a do YOLO (AGPL) exige versao paga em produto comercial fechado
+7. [ ] So depois: outras manobras e nivel do surfista
 
 ---
 
