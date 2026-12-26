@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <title>Surf Analyzer</title>
-<meta name="claude:search" content="Ferramenta que analisa o take-off de um surfista em vídeo. A pessoa escolhe um vídeo filmado de lado, mesmo longo; o programa acha as ondas sozinho (ou ela marca o trecho) e mostra o ghost de um surfista experiente por cima, com o veredito cedo, na hora ou tarde, medidas e dicas. Tela escura com vídeo e botões verdes. Também: análise de surfe, pop-up, drop.">
+<meta name="claude:search" content="Ferramenta que analisa o take-off de um surfista em vídeo. A pessoa escolhe um vídeo filmado de lado, mesmo longo; o programa acha as ondas sozinho (ou ela marca o trecho) e mostra o ghost de um surfista experiente por cima, com o veredito cedo, na hora ou tarde, medidas e dicas. Tela inicial clara, com faixas de vídeo e laranja; resultado em tela escura. Também: análise de surfe, pop-up, drop.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
 /* As mesmas cores do video de resultado: voce em branco, o ideal em verde. */
@@ -25,28 +25,15 @@ h1 { font-size: clamp(30px, 5vw, 46px); line-height: 1.1; letter-spacing: -.02em
 h2 { font-size: 20px; line-height: 1.3; margin-bottom: 12px; }
 .fraco { color: var(--fraco); }
 .pequeno { font-size: 15px; }
-.lado-a-lado { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: center; margin: 32px 0 56px; }
-.lado-a-lado p { margin-top: 16px; max-width: 42ch; }
 .botao { display: inline-block; text-decoration: none; background: var(--verde); color: #08210f; border: 0; border-radius: 10px; padding: 12px 22px; font-weight: 700; cursor: pointer; }
 .botao:hover { background: #7bef94; }
 .botao:disabled { background: var(--linha); color: var(--fraco); cursor: default; }
 .botao.leve { background: none; color: var(--texto); border: 1px solid var(--linha); font-weight: 500; padding: 9px 16px; min-height: 44px; }
 .botao.leve:hover { border-color: var(--fraco); }
 .botao.leve[aria-pressed=true] { background: var(--texto); color: var(--fundo); border-color: var(--texto); }
-.soltar { display: grid; place-items: center; align-content: center; gap: 14px; text-align: center; min-height: 270px; padding: 28px; border: 2px dashed #46606f; border-radius: 16px; background: var(--painel); cursor: pointer; }
-.soltar:hover, .soltar.sobre { border-color: var(--verde); }
-.soltar:focus-within { outline: 3px solid var(--azul); outline-offset: 2px; }
-.soltar input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-.dicas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; padding: 0; list-style: none; border-top: 1px solid var(--linha); padding-top: 24px; margin-bottom: 56px; }
-.dicas b { display: block; }
 .bom { color: var(--verde); } .ruim { color: var(--vermelho); }
 video { display: block; width: 100%; border-radius: 12px; background: #000; }
 #previa { max-height: 56vh; }
-.exemplos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-bottom: 56px; }
-.exemplos button { padding: 0 0 12px; border: 1px solid var(--linha); border-radius: 12px; background: var(--painel); overflow: hidden; cursor: pointer; text-align: left; }
-.exemplos button:hover { border-color: var(--verde); }
-.exemplos img { display: block; width: 100%; aspect-ratio: 16/9; object-fit: cover; margin-bottom: 10px; }
-.exemplos span { display: block; padding: 0 14px; }
 .topo-ondas { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: end; justify-content: space-between; margin-bottom: 24px; }
 .topo-ondas h2 { font-size: clamp(24px, 4vw, 34px); margin-bottom: 4px; }
 .topo-ondas .controles { margin-top: 0; }
@@ -89,43 +76,188 @@ progress::-moz-progress-bar { background: var(--amarelo); }
 table { width: 100%; border-collapse: collapse; font-size: 16px; font-variant-numeric: tabular-nums; }
 th { text-align: left; font-weight: 500; color: var(--fraco); font-size: 15px; }
 th, td { padding: 9px 12px 9px 0; border-bottom: 1px solid var(--linha); vertical-align: top; }
-@media (max-width: 560px) { .exemplos { grid-template-columns: 1fr; } }
 @media (max-width: 800px) {
-  .lado-a-lado, .resultado { grid-template-columns: minmax(0, 1fr); gap: 28px; margin-top: 16px; }
-  .dicas { grid-template-columns: 1fr; gap: 14px; }
-  .soltar { min-height: 200px; }
+  .resultado { grid-template-columns: minmax(0, 1fr); gap: 28px; margin-top: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* ---- tela inicial: desenhada em 1440 de largura e ampliada ou reduzida pela variavel --z (veja ajustar) ---- */
+@font-face { font-family: "League Gothic"; src: url(fontes/league-gothic.woff2) format("woff2"); font-stretch: 75% 100%; font-display: block; }
+@font-face { font-family: "Sofia Sans"; src: url(fontes/sofia-sans.woff2) format("woff2"); font-weight: 1 1000; font-display: swap; }
+body[data-tela=inicio] { background: #EEF4F3; color-scheme: light; overflow-x: hidden; }
+body[data-tela=inicio] .pagina { display: none; }
+#inicio { zoom: var(--z, 1); width: 1440px; }
+#pode-soltar { position: fixed; inset: 0; z-index: 9; overflow: hidden; background: #EEF4F3; pointer-events: none; }
+#pode-soltar .t2 { zoom: var(--zs, 1); left: 50%; margin-left: -720px; }
+.t2 .tit { position: absolute; inset: 0; font: 400 212px/1 "League Gothic", sans-serif; letter-spacing: -.012em; white-space: nowrap; }
+.t2 .tit b { position: absolute; font-weight: 400; }
+#inicio button.liga { display: inline-block; margin-top: 8px; padding: 0; background: none; color: inherit; font: 800 17px/1.4 "Sofia Sans", sans-serif; text-decoration: underline 2px; text-underline-offset: 4px; }
+#inicio [data-ex] { cursor: pointer; }
+.t2{position:relative;width:1440px;height:820px;overflow:hidden;background:#EEF4F3;color:#06231F;font:500 17px/1.4 "Sofia Sans",sans-serif}
+.t2 p{margin:0}
+.t2 h1{position:absolute;inset:0;margin:0;font:400 212px/1 "League Gothic",sans-serif;letter-spacing:-.012em;white-space:nowrap}
+.t2 h1 b{position:absolute;font-weight:400}
+.t2-f{position:absolute;top:0;height:820px;overflow:hidden;background-repeat:no-repeat}
+.t2 button{display:block;border:0;background:#1B0D02;color:#fff;font:800 23px/1 "Sofia Sans",sans-serif;cursor:pointer}
+.t2 button:hover{background:#3A1D06}
+.t2 button:focus-visible,.t2 a:focus-visible{outline:3px solid #06231F;outline-offset:3px}
+.t2 a{font-weight:800;text-underline-offset:4px;text-decoration-thickness:2px}
+.t2-esq{position:absolute;left:0;top:0;width:400px;height:820px;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.t2-marca{position:absolute;font-weight:800;font-size:19px;line-height:1}
+
+.t2 h1{cursor:pointer}
+.t2.pag{height:3110px}
+#inicio .d{position:absolute;left:0;top:0;width:1440px;height:820px;overflow:hidden}
+#inicio .f1{left:0;width:340px;background-image:url(exemplos/tela/mar.webp)}
+#inicio .f1 b{left:24px;top:62px;font-stretch:93%}
+#inicio .vaga{position:absolute;left:340px;top:0;width:410px;height:820px;background:#FF7A1A}
+#inicio .f2{left:328px;top:276px;width:436px;height:590px;z-index:2;background-image:url(exemplos/tela/drop.webp);background-position:50% 0;rotate:2.2deg;transform-origin:0 0;outline:1px solid transparent}
+#inicio .f2::after{content:"";position:absolute;inset:0;background:linear-gradient(rgba(238,244,243,.55),rgba(238,244,243,.45) 34%,rgba(238,244,243,0) 47%)}
+#inicio .f2 b{z-index:1;left:42px;top:16px}
+#inicio .f3{left:750px;width:370px;background-image:url(exemplos/tela/assiste.webp)}
+#inicio .f3::after{content:"";position:absolute;inset:640px 0 0;background:linear-gradient(rgba(4,46,38,0),rgba(4,46,38,.62) 45%)}
+#inicio .f3 b{left:34px;top:92px;font-stretch:76%}
+#inicio .f4{left:1120px;width:286px;background-image:url(exemplos/tela/mar.webp);background-position:-50px 0}
+#inicio .f4 b{left:20px;top:62px;font-stretch:76%}
+#inicio .f5{left:1406px;width:34px;background:#FF7A1A}
+#inicio .f5 i{position:absolute;left:-6px;top:280px;width:60px;height:560px;background:url(exemplos/tela/drop.webp) -20px 0;rotate:2.2deg;transform-origin:0 0}
+#inicio .solte{position:absolute;z-index:3;left:340px;top:0;width:410px;height:293px;background:#FF7A1A;clip-path:polygon(0 0,100% 0,100% 100%,0 276px);color:#1B0D02}
+#inicio .solte>*{position:absolute;left:28px;width:354px}
+#inicio .solte .g{top:18px;font:400 60px/1 "League Gothic",sans-serif;letter-spacing:0}
+#inicio .solte button{top:84px;height:66px}
+#inicio .solte .m{top:162px;font-weight:600;font-size:17px;line-height:1.35}
+#inicio .solte .s{top:215px;font-size:16px;line-height:1.3}
+#inicio .diz{position:absolute;z-index:2;left:26px;top:656px;width:272px;font-weight:800;font-size:22px;line-height:1.27;letter-spacing:-.005em}
+#inicio .et{position:absolute;z-index:3;font-weight:800;font-size:15px;line-height:1;padding:7px 10px;border:2px solid #06231F;background:#fff}
+#inicio .et.e{background:#3DE07A}
+#inicio .lig{position:absolute;z-index:2;left:750px;top:0;width:370px;height:820px;fill:none;stroke:#06231F;stroke-width:2}
+#inicio .res{position:absolute;z-index:3;left:784px;top:704px;color:#fff}
+#inicio .res .g{font:400 66px/.95 "League Gothic",sans-serif}
+#inicio .res p+p{font-weight:800;font-size:20px;line-height:1.2;margin-top:4px}
+#inicio .ex{position:absolute;z-index:3;left:1140px;top:656px;width:240px;font-weight:600;font-size:20px;line-height:1.3}
+/* exemplos: o comprimento da faixa e o tempo */
+#inicio .h{position:absolute;margin:0;font:400 92px/.9 "League Gothic",sans-serif;letter-spacing:-.005em}
+#inicio .q{position:absolute;overflow:hidden}
+#inicio .q img,#inicio .film img{display:block;width:100%}
+#inicio .faixa{position:absolute;left:0;width:1440px;background:#FF7A1A;color:#1B0D02}
+#inicio .linha{position:absolute;left:28px;width:1384px;height:2px;background:#06231F}
+#inicio .nota{position:absolute;font-weight:600;font-size:17px;line-height:1.35}
+#inicio .v{position:absolute}
+#inicio .v p{font-weight:800;font-size:19px;line-height:1.3}
+#inicio .v .g{font:400 80px/.95 "League Gothic",sans-serif;margin:2px 0 4px}
+#inicio .v a{display:inline-block;margin-top:8px;font-size:17px}
+#inicio .film{position:absolute;overflow:hidden}
+#inicio .leg,#inicio .nota{text-wrap:balance}
+#inicio .leg{position:absolute;font-weight:800;font-size:22px;line-height:1.25}
+#inicio .fim{position:absolute;left:0;width:1440px;background:#FF7A1A;color:#1B0D02}
+@media (prefers-reduced-motion:no-preference){
+#inicio .f1,#inicio .f4{background-image:url(exemplos/tela/mar_vivo.webp)}#inicio .f2{background-image:url(exemplos/tela/drop_vivo.webp)}
+#inicio .f1 b{animation:t2-rema 1.25s both}
+#inicio .f2{animation:t2-cai 1.05s linear .75s both}
+#inicio .f3 b{animation:t2-abre .6s cubic-bezier(.2,.7,.2,1) 1.5s both}
+#inicio .f4 b{animation:t2-rema 1.25s 1.9s both}
+}
+@keyframes t2-rema{0%{transform:translateX(-345px);animation-timing-function:cubic-bezier(.2,.65,.4,1)}46%{transform:translateX(-110px);animation-timing-function:cubic-bezier(.3,.25,.25,1)}100%{transform:none}}
+/* a faixa cai por tras do laranja: o botao nunca fica tampado */
+@keyframes t2-cai{0%{translate:0 -900px;rotate:0deg;animation-timing-function:cubic-bezier(.4,.05,.8,.6)}48%{translate:0 30px;rotate:3.6deg;animation-timing-function:cubic-bezier(.2,.7,.4,1)}72%{translate:0 -8px;rotate:1.8deg;animation-timing-function:ease-in-out}100%{translate:0 0;rotate:2.2deg}}
+@keyframes t2-abre{0%{clip-path:inset(0 -9px 100% 0);transform:translateY(-22px)}100%{clip-path:inset(0 -9px 0 0);transform:none}}
+/* janela estreita: a tela encolhe inteira, entao as letras pequenas crescem para continuar legiveis */
+@media (max-width: 1000px) {
+#inicio .f2 { top: 416px; } #inicio .f5 i { top: 420px; }
+#inicio .solte { height: 433px; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 416px); }
+#inicio .solte .m { font-size: 23px; line-height: 1.25; } #inicio .solte .s { top: 290px; font-size: 22px; line-height: 1.25; } #inicio .solte .s br { display: none; }
+#inicio .diz { top: 590px; font-size: 27px; } #inicio .ex { font-size: 26px; } #inicio .res p + p { font-size: 21px; }
+#inicio .et { font-size: 18px; margin-left: -28px; } #inicio .leg { font-size: 26px; } #inicio .nota { font-size: 22px; line-height: 1.25; }
+#inicio .v p:first-child { font-size: 24px; } #inicio button.liga { font-size: 23px; }
+}
+/* ---- com um arquivo sendo arrastado ---- */
+#pode-soltar .f1{left:0;width:340px;background-image:url(exemplos/tela/mar.webp);translate:-52px 0}
+#pode-soltar .f1 b{left:72px;top:62px;font-stretch:76%}
+#pode-soltar .vaga{position:absolute;z-index:1;left:288px;top:0;width:592px;height:820px;background:#FF7A1A}
+#pode-soltar .vaga::after{content:"";position:absolute;inset:18px;border:4px dashed #1B0D02}
+#pode-soltar .f2{left:362px;top:636px;width:436px;height:590px;z-index:3;background-image:url(exemplos/tela/drop.webp);background-position:50% 0;rotate:-7deg;transform-origin:50% 0}
+#pode-soltar .f2::after{content:"";position:absolute;inset:0;background:linear-gradient(rgba(238,244,243,.55),rgba(238,244,243,.45) 34%,rgba(238,244,243,0) 47%)}
+#pode-soltar .f2 b{z-index:1;left:52px;top:0;font-size:184px}
+#pode-soltar .f3{left:880px;width:370px;background-image:url(exemplos/tela/assiste.webp);background-position:-30px 0}
+#pode-soltar .f3 .t2-esq{left:-30px}
+#pode-soltar .f3 b{left:22px;top:92px;font-size:190px;font-stretch:75%}
+#pode-soltar .f4{left:1180px;width:320px;background-image:url(exemplos/tela/mar.webp);background-position:-40px 0}
+#pode-soltar .f4 b{left:18px;top:62px;font-size:196px;font-stretch:75%}
+#pode-soltar .pode{position:absolute;z-index:2;left:288px;top:46px;width:592px;text-align:center;color:#1B0D02}
+#pode-soltar .pode .g{font:400 186px/.95 "League Gothic",sans-serif;letter-spacing:-.01em}
+#pode-soltar .pode .m{font-weight:600;font-size:24px;line-height:1.35;margin-top:120px}
+@media (prefers-reduced-motion:no-preference){
+#pode-soltar .f1{background-image:url(exemplos/tela/mar_vivo.webp);animation:h12-e .6s cubic-bezier(.3,.1,.2,1) both}
+#pode-soltar .f4{background-image:url(exemplos/tela/mar_vivo.webp);animation:h12-d2 .6s cubic-bezier(.3,.1,.2,1) both}
+#pode-soltar .f3{animation:h12-d .6s cubic-bezier(.3,.1,.2,1) both}
+#pode-soltar .vaga{animation:h12-abre .6s cubic-bezier(.3,.1,.2,1) both}
+#pode-soltar .vaga::after{animation:h12-ap .3s both}
+#pode-soltar .f2{background-image:url(exemplos/tela/drop_vivo.webp);animation:h12-sai .95s linear both}
+#pode-soltar .pode{animation:h12-ap .3s both}
+}
+@keyframes h12-ap{0%{opacity:0}100%{opacity:1}}
+@keyframes h12-e{0%{translate:0 0}}
+@keyframes h12-d{0%{translate:-130px 0}}
+@keyframes h12-d2{0%{translate:-60px 0}}
+@keyframes h12-abre{0%{left:340px;width:410px}}
+@keyframes h12-sai{0%{translate:-34px -360px;rotate:2.2deg;animation-timing-function:cubic-bezier(.4,0,.8,.5)}52%{translate:0 26px;rotate:-9deg;animation-timing-function:cubic-bezier(.2,.7,.4,1)}75%{translate:0 -8px;rotate:-6deg;animation-timing-function:ease-in-out}100%{translate:0 0;rotate:-7deg}}
 </style>
 </head>
-<body>
+<body data-tela="inicio">
+<main id="inicio">
+<div class="t2 pag">
+<div class="d">
+<div class="vaga"></div>
+<h1 id="titulo" aria-label="Rema, dropa, assiste, repete"><span class="t2-f f1" aria-hidden="true"><b>Rema,</b></span><span class="t2-f f2" aria-hidden="true"><b>dropa,</b></span><span class="t2-f f3" aria-hidden="true"><svg class="t2-esq" id="esqueleto" viewBox="0 0 400 820" aria-hidden="true"><path d="M139.4,420.6L165.2,404.6M139.4,420.6L146.7,482.4M146.7,482.4L131.8,541.6M165.2,404.6L184.1,465.3M184.1,465.3L165.9,515.8M139.4,420.6L216.8,473.6M165.2,404.6L244.4,470M216.8,473.6L244.4,470M216.8,473.6L159.4,549.2M159.4,549.2L185.2,622.2M244.4,470L206.3,565.2M206.3,565.2L263.7,614.6" stroke="#06231F" stroke-width="11"/><path d="M139.4,420.6L165.2,404.6M139.4,420.6L146.7,482.4M146.7,482.4L131.8,541.6M165.2,404.6L184.1,465.3M184.1,465.3L165.9,515.8M139.4,420.6L216.8,473.6M165.2,404.6L244.4,470M216.8,473.6L244.4,470M216.8,473.6L159.4,549.2M159.4,549.2L185.2,622.2M244.4,470L206.3,565.2M206.3,565.2L263.7,614.6" stroke="#3DE07A" stroke-width="7"/><path d="M145.9,419.3L130,424.8M145.9,419.3L183.4,470.1M183.4,470.1L157.5,511.5M130,424.8L143.3,496.1M143.3,496.1L107.3,520.1M145.9,419.3L234.1,465.3M130,424.8L214.6,467.8M234.1,465.3L214.6,467.8M234.1,465.3L210,550.9M210,550.9L269.4,603.3M214.6,467.8L191.5,537.1M191.5,537.1L257.1,564.8" stroke="#06231F" stroke-width="8.5"/><path d="M145.9,419.3L130,424.8M145.9,419.3L183.4,470.1M183.4,470.1L157.5,511.5M130,424.8L143.3,496.1M143.3,496.1L107.3,520.1M145.9,419.3L234.1,465.3M130,424.8L214.6,467.8M234.1,465.3L214.6,467.8M234.1,465.3L210,550.9M210,550.9L269.4,603.3M214.6,467.8L191.5,537.1M191.5,537.1L257.1,564.8" stroke="#fff" stroke-width="4.5"/><path d="M145.9,419.3h.01M130,424.8h.01M183.4,470.1h.01M157.5,511.5h.01M143.3,496.1h.01M107.3,520.1h.01M234.1,465.3h.01M214.6,467.8h.01M210,550.9h.01M269.4,603.3h.01M191.5,537.1h.01M257.1,564.8h.01" stroke="#fff" stroke-width="10"/></svg><b>assiste,</b></span><span class="t2-f f4" aria-hidden="true"><b>repete</b></span></h1>
+<div class="t2-f f5" aria-hidden="true"><i></i></div>
+<p class="t2-marca" style="left:26px;top:26px">Surf Analyzer</p>
+<p class="diz">Mande o vídeo da sua onda. O programa mostra se você subiu cedo, na hora ou tarde, e o que mudar.</p>
+<div class="solte"><p class="g">Solte o seu vídeo aqui</p><button type="button" data-escolher>Escolher vídeo</button><p class="m">ou arraste o arquivo para o laranja.<br>Até 5 minutos, 720p ou mais, filmado de lado.</p><p class="s">O vídeo não é enviado a lugar nenhum. A análise <br>roda no seu computador, no Chrome ou no Edge.</p></div>
+<svg class="lig" viewBox="0 0 370 820" aria-hidden="true"><path d="M216 346L172 404M262 374L240 462"/></svg>
+<p class="et e" style="left:958px;top:316px">Surfista experiente</p><p class="et" style="left:980px;top:352px">Surfista do vídeo</p>
+<div class="res"><p class="g">Subiu na hora</p><p>mas demorou 1,6 s para ficar em pé</p></div>
+<p class="ex">Sem vídeo agora?<br><a href="#exemplos-tela" id="ir-exemplos">Teste com um exemplo</a></p>
+</div>
+<section>
+<div class="faixa" style="top:1242px;height:92px"></div>
+<h2 class="h" id="exemplos-tela" style="scroll-margin-top:60px;left:26px;top:900px;width:310px;font-size:78px">Quanto tempo até ficar em pé</h2>
+<p class="nota" style="left:28px;top:1120px">Começa a subir</p><div class="linha" style="width:312px;top:1149px"></div>
+<p class="nota" style="left:28px;top:1252px;width:290px;font-size:20px;line-height:1.2;color:#1B0D02"><b style="font-weight:800">Surfistas experientes:</b><br><span style="font:400 44px/1 'League Gothic',sans-serif">0,4 a 0,8 s</span></p>
+<p class="nota" style="left:28px;top:1356px;width:270px">Quanto mais a faixa desce, mais a pessoa demorou.<br><br>“Na hora” e “Tarde” dizem se ela ficou em pé no momento certo da onda.</p>
+<img class="q" src="exemplos/tela/iniciante.webp" data-ex="iniciante" alt="Iniciante subindo na prancha, em três momentos" style="left:340px;top:900px;width:410px;height:933px">
+<img class="q" src="exemplos/tela/experiente_1.webp" data-ex="experiente" alt="" style="left:750px;top:900px;width:165px;height:330px">
+<img class="q" src="exemplos/tela/experiente_2.webp" data-ex="experiente" alt="Surfista experiente já em pé" style="left:915px;top:969px;width:205px;height:330px">
+<img class="q" src="exemplos/tela/pico.webp" data-ex="pico" alt="Surfista no pico, em três momentos" style="left:1120px;top:900px;width:290px;height:680px">
+<div class="v" style="left:340px;top:1850px"><p>Iniciante na espuma</p><p class="g">Tarde, 2,7 s</p><button type="button" class="liga" id="ex-iniciante" aria-label="Ver a análise: Iniciante na espuma">Ver a análise</button></div>
+<div class="v" style="left:750px;top:1350px"><p>Surfista experiente</p><p class="g">Na hora, 0,3 s</p><button type="button" class="liga" id="ex-experiente" aria-label="Ver a análise: Surfista experiente">Ver a análise</button></div>
+<div class="v" style="left:1120px;top:1596px"><p>Outro ângulo, no pico</p><p class="g">Na hora, 1,6 s</p><button type="button" class="liga" id="ex-pico" aria-label="Ver a análise: Outro ângulo, no pico">Ver a análise</button></div>
+</section>
+<section>
+<h2 class="h" style="left:750px;top:1888px;font-size:132px">Como filmar</h2>
+<div class="film" style="left:0;top:2080px;width:340px;height:440px;background:url(exemplos/tela/deitada.webp) -10px -130px no-repeat"></div>
+<p class="leg" style="left:26px;top:2540px;width:290px">Comece a gravar com a pessoa ainda deitada.</p>
+<p class="nota" style="left:26px;top:2650px;width:290px">Até 5 minutos, em 720p ou mais.<br>Use no computador,<br>com Chrome ou Edge.</p>
+<div class="film" style="left:372px;top:2040px;width:1068px;height:600px;background:url(exemplos/tela/de_lado.webp) -3px -3px/1075px 606px"><svg viewBox="0 0 1068 600" width="1068" height="600" style="position:absolute;left:0;top:0" fill="none" stroke="#fff" stroke-width="4" aria-hidden="true"><path d="M500 271V331M486 271H514M486 331H514"/></svg><p class="leg" style="right:600px;top:260px;width:330px;text-align:right;color:#fff">Em pé, a pessoa ocupa pelo menos um décimo da altura da imagem.</p></div>
+<p class="leg" style="left:372px;top:2660px;width:640px">Filme de lado.</p>
+</section>
+<section class="fim" style="top:2800px;height:310px"><h2 class="h" style="left:26px;top:52px;font-size:150px;color:#1B0D02">Solte o seu vídeo aqui</h2><button type="button" data-escolher style="position:absolute;left:1000px;top:64px;width:412px;height:92px;font-size:28px">Escolher vídeo</button><p class="nota" style="left:1000px;top:178px;width:412px">O vídeo não é enviado a lugar nenhum. A análise roda no seu computador, no Chrome ou no Edge.</p></section>
+</div>
+</main>
+<input type="file" id="arquivo" accept="video/*,.mov,.mp4,.m4v,.webm" hidden>
+<div id="pode-soltar" aria-hidden="true" hidden>
+<div class="t2">
+<div class="vaga"></div>
+<div class="tit"><span class="t2-f f1" aria-hidden="true"><b>Rema,</b></span><span class="t2-f f2" aria-hidden="true"><b>dropa,</b></span><span class="t2-f f3" aria-hidden="true"><svg class="t2-esq" viewBox="0 0 400 820"><use href="#esqueleto"/></svg><b>assiste,</b></span><span class="t2-f f4" aria-hidden="true"><b>repete</b></span></div>
+<p class="t2-marca" style="left:22px;top:26px">Surf Analyzer</p>
+<div class="pode"><p class="g">Pode soltar</p><p class="m">A análise roda no seu computador.<br>O vídeo não é enviado a lugar nenhum.</p></div>
+</div>
+</div>
+
 <div class="pagina">
   <header><b>Surf Analyzer</b></header>
 
   <main id="aparelho" hidden>
     <div class="centro"><h2 id="aparelho-titulo"></h2><p class="fraco" id="aparelho-texto"></p></div>
-  </main>
-
-  <main id="inicio">
-    <div class="lado-a-lado">
-      <div>
-        <h1>Seu drop, com um surfista experiente por cima</h1>
-        <p class="fraco">Envie um vídeo de até 5 minutos, filmado de lado e em 720p ou mais: as ondas são achadas sozinhas. Em cada uma, você vê se subiu cedo, na hora ou tarde, quanto demorou, para onde olhou, se caiu e o que mudar.</p>
-      </div>
-      <label class="soltar" id="soltar">
-        <input type="file" id="arquivo" accept="video/*,.mov,.mp4,.m4v,.webm">
-        <span class="botao">Escolher vídeo</span>
-        <span class="fraco">ou arraste o arquivo para cá</span>
-      </label>
-    </div>
-    <h2>Sem vídeo agora? Teste com um destes</h2>
-    <div class="exemplos" id="exemplos"></div>
-    <ul class="dicas">
-      <li><b>Filme de lado</b><span class="fraco">Da areia ou da água, com a onda aparecendo.</span></li>
-      <li><b>Comece antes</b><span class="fraco">A pessoa ainda deitada na prancha.</span></li>
-      <li><b>Use o zoom</b><span class="fraco">Em pé, a pessoa precisa ocupar pelo menos um décimo da altura da imagem. Menor que isso, não dá para medir o corpo.</span></li>
-    </ul>
-    <p class="fraco pequeno">A análise roda no seu próprio aparelho. O vídeo não é enviado para lugar nenhum.</p>
   </main>
 
   <main id="ondas" hidden>
@@ -256,7 +388,7 @@ let daVez = null;   // a onda da lista que esta sendo analisada
 let escolhida = null;   // a pessoa escolhida, quando ha mais de uma na onda
 
 const virgula = (n, casas = 1) => n.toFixed(casas).replace(".", ",");
-const mostrar = tela => { TELAS.forEach(t => $(t).hidden = t !== tela); document.querySelectorAll(".voltar-gente").forEach(b => b.hidden = !escolhida); tocar(false); $("previa").pause(); window.scrollTo(0, 0); };
+const mostrar = tela => { TELAS.forEach(t => $(t).hidden = t !== tela); document.body.dataset.tela = tela; document.querySelectorAll(".voltar-gente").forEach(b => b.hidden = !escolhida); tocar(false); $("previa").pause(); window.scrollTo(0, 0); };
 const el = (tag, texto, classe) => { const e = document.createElement(tag); e.textContent = texto; if (classe) e.className = classe; return e; };
 const falhou = texto => { analisando = false; motor?.postMessage({ continuar: true }); $("motivo").textContent = texto; mostrar("falhou"); };
 
@@ -286,13 +418,20 @@ function ligarMotor() {
 const mostrarPreparo = () => progresso("Preparando o programa", preparo.fracao < 1 ? preparo.fracao : null, "Só na primeira vez: ele baixa uns 160 MB.");
 
 /* ---- inicio ---- */
-$("exemplos").append(...EXEMPLOS.map(([id, texto]) => {
-  const b = document.createElement("button"), img = document.createElement("img");
-  img.src = `exemplos/${id}.jpg`; img.alt = ""; b.id = "ex-" + id;
-  b.append(img, el("span", texto));
-  b.onclick = async () => abrir(await (await fetch(`exemplos/${id}.mp4`)).blob(), texto, true);
-  return b;
-}));
+const ajustar = () => {
+  const w = document.documentElement.clientWidth, z = w / 1440, raiz = document.documentElement.style;
+  raiz.setProperty("--z", z); raiz.setProperty("--zs", Math.max(z, innerHeight / 820));
+};
+ajustar(); addEventListener("resize", ajustar);
+new ResizeObserver(ajustar).observe(document.documentElement);
+document.querySelectorAll("[data-escolher]").forEach(b => b.onclick = () => $("arquivo").click());
+$("titulo").onclick = () => $("titulo").getAnimations({ subtree: true }).forEach(a => { a.cancel(); a.play(); });
+$("ir-exemplos").onclick = e => { e.preventDefault(); $("exemplos-tela").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); };
+EXEMPLOS.forEach(([id, texto]) => {
+  const ver = async () => abrir(await (await fetch(`exemplos/${id}.mp4`)).blob(), texto, true);
+  $("ex-" + id).onclick = ver;
+  document.querySelectorAll(`[data-ex=${id}]`).forEach(i => i.onclick = ver);
+});
 document.querySelectorAll(".recomecar").forEach(b => b.onclick = () => { largarBusca(); $("arquivo").value = ""; mostrar("inicio"); });
 
 function abrir(blob, titulo, exemplo = false) {
@@ -317,17 +456,23 @@ function abrir(blob, titulo, exemplo = false) {
     $("achar").hidden = !(isFinite(v.duration) && v.duration > LIMITE);
     if (isFinite(v.duration)) $("fim").value = Math.min(v.duration, LIMITE).toFixed(1);
     trecho();
+    if (exemplo) return analisar();   // o botao promete a analise
     if (v.duration > LONGO && isFinite(v.duration)) procurar();
   };
   v.src = origem; $("achar").hidden = true;
   mostrar("preparar"); trecho();
 }
 $("arquivo").onchange = e => abrir(e.target.files[0], e.target.files[0]?.name);
-["dragover", "dragleave", "drop"].forEach(tipo => $("soltar").addEventListener(tipo, e => {
-  e.preventDefault();
-  $("soltar").classList.toggle("sobre", tipo === "dragover");
-  if (tipo === "drop") abrir(e.dataTransfer.files[0], e.dataTransfer.files[0]?.name);
-}));
+/* soltar vale em qualquer ponto da tela inicial; nas outras, so evita que o navegador abra o arquivo e saia da pagina */
+const comArquivo = e => [...e.dataTransfer?.types || []].includes("Files");
+const arrastando = sim => $("pode-soltar").hidden = !(sim && document.body.dataset.tela === "inicio");
+addEventListener("dragover", e => { if (comArquivo(e)) { e.preventDefault(); arrastando(true); } });
+addEventListener("dragleave", e => { if (!e.relatedTarget) arrastando(false); });
+addEventListener("drop", e => {
+  if (!comArquivo(e)) return;
+  e.preventDefault(); arrastando(false);
+  if (document.body.dataset.tela === "inicio") abrir(e.dataTransfer.files[0], e.dataTransfer.files[0]?.name);
+});
 
 /* ---- marcar o trecho ---- */
 function trecho() {

@@ -44,7 +44,7 @@ def main():
     ap.add_argument("--ort", type=Path, required=True)
     ap.add_argument("--leitor", type=Path, required=True)
     ap.add_argument("--modelos", type=Path, required=True)
-    ap.add_argument("--exemplos", type=Path, help="pasta com nome.mp4 e nome.jpg dos videos de exemplo")
+    ap.add_argument("--exemplos", type=Path, help="pasta com nome.mp4 dos videos de exemplo e tela/*.webp, as imagens da tela inicial tiradas deles")
     ap.add_argument("--saida", type=Path, default=AQUI / "web_pronta")
     a = ap.parse_args()
     if a.saida.exists():
@@ -88,6 +88,7 @@ def main():
     codigo["ponte.py"] = (AQUI / "web/ponte.py").read_text(encoding="utf-8")
     (a.saida / "surf.json").write_text(json.dumps(codigo, ensure_ascii=False), encoding="utf-8")
     shutil.copy(AQUI / "surf/DejaVuSans.ttf", a.saida)
+    shutil.copytree(AQUI / "web/fontes", a.saida / "fontes")
     if a.exemplos:
         shutil.copytree(a.exemplos, a.saida / "exemplos")
     print(f"{a.saida}: {sum(f.stat().st_size for f in a.saida.rglob('*') if f.is_file()) / 1e6:.0f} MB")
