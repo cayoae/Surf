@@ -185,16 +185,18 @@ async function procurar({ arquivo, reserva }) {
   if (!esta.parar) postMessage({ tipo: "procurou", duracao: video.duracao, segundos: (performance.now() - comeco - parado) / 1000 });
 }
 
-// Imagem da onda na lista: um recorte 16:9 em volta da pessoa, que de longe seria so um ponto.
+// Imagem da onda na lista: um recorte em pe em volta da pessoa, que de longe seria so um ponto.
 async function capa(video, onda, marcar) {
+  const LARGO = marcar ? 640 : 480, ALTO = marcar ? 640 : 664;
   for await (const { imagem } of quadros(video, [onda.capa], 1280)) {
     const [x0, y0, x1, y1] = onda.caixa, L = imagem.width, A = imagem.height;
-    const largura = Math.min(L, A * 16 / 9, Math.max(6 * Math.max(x1 - x0, y1 - y0), L / 4)), altura = largura * 9 / 16;
+    const altura = Math.min(A, L * ALTO / LARGO, Math.max(2.6 * Math.max(x1 - x0, y1 - y0), A / 2.4)), largura = altura * LARGO / ALTO;
     const x = Math.min(Math.max((x0 + x1) / 2 - largura / 2, 0), L - largura), y = Math.min(Math.max((y0 + y1) / 2 - altura / 2, 0), A - altura);
-    const t = new OffscreenCanvas(480, 270), c = t.getContext("2d"), e = 480 / largura;
-    c.drawImage(imagem, x, y, largura, altura, 0, 0, 480, 270);
-    if (marcar) { c.strokeStyle = "#ffc23d"; c.lineWidth = 4; c.strokeRect((x0 - x) * e - 6, (y0 - y) * e - 6, (x1 - x0) * e + 12, (y1 - y0) * e + 12); }
-    return t.convertToBlob({ type: "image/jpeg", quality: .8 });
+    const t = new OffscreenCanvas(LARGO, ALTO), c = t.getContext("2d"), e = LARGO / largura;
+    c.imageSmoothingQuality = "high";
+    c.drawImage(imagem, x, y, largura, altura, 0, 0, LARGO, ALTO);
+    if (marcar) for (const [cor, grosso] of [["#06231f", 8], ["#fff", 4]]) { c.strokeStyle = cor; c.lineWidth = grosso; c.strokeRect((x0 - x) * e - 6, (y0 - y) * e - 6, (x1 - x0) * e + 12, (y1 - y0) * e + 12); }
+    return t.convertToBlob({ type: "image/jpeg", quality: .85 });
   }
 }
 

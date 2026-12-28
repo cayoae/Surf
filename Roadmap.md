@@ -100,11 +100,16 @@ Como funciona: 2 quadros por segundo, o YOLO26n acha as pessoas e `surf/surfando
 videos, metade deles sem surfe em pe) da a chance de cada uma estar surfando em pe; `surf/busca.py` junta as notas no tempo. Aumentar a imagem nao salvou quem aparece
 com menos de 6% da altura.
 
-### Tela inicial da pagina
+### Telas da pagina
 "Rema, dropa, assiste, repete": escolhida pelo dono do projeto entre dez mockups. Os exemplos mostram o tempo medido pela propria
 pagina (2,7 s, 0,3 s e 1,6 s); se o modelo ou os exemplos mudarem, os numeros estao escritos em `web/index.html` e precisam
-ser conferidos. As imagens dela saem dos videos de exemplo e por isso ficam so no link, em `exemplos/tela/`, nao aqui. As
-outras telas continuam com o visual antigo, escuro.
+ser conferidos. As imagens dela saem dos videos de exemplo e por isso ficam so no link, em `exemplos/tela/`, nao aqui. Elas
+tem o dobro dos pixels do tamanho na tela, com pouco zoom e nitidez recuperada por uma rede (Real-ESRGAN): o limite e o video de
+origem, comprimido e em 720p ou menos.
+
+As telas de dentro (ondas, trecho, espera, quem analisar, falha, resultado e aviso de aparelho) seguem o mesmo visual claro. No
+resultado o video fica a esquerda e o veredito a direita. As pecas comuns do CSS comecam com `k-`; as de cada tela, com `o-`,
+`e-` ou `a-`. O que ainda esta escrito dentro do video de resultado (linha do tempo escura, veredito) continua como era.
 
 ### Proximos passos
 Sem instrutor por enquanto, o "ideal" vem de profissionais.

@@ -19,7 +19,7 @@ DESFECHOS = {
 }
 MOMENTOS = {
     "tarde": "TARDE: quando você ficou em pé, a onda já tinha quebrado dos dois lados. Comece a subir um pouco antes.",
-    "cedo": "CEDO ou LONGE DO PICO: você ficou em pé a {v} corpos da espuma; os experientes ficam entre {a} e {b}. "
+    "cedo": "CEDO ou LONGE DO PICO: você ficou em pé mais longe da espuma que os surfistas experientes. "
     "Reme mais perto de onde a onda começa a quebrar.",
     "na_hora": "NA HORA: você ficou em pé à mesma distância da espuma que os surfistas experientes.",
 }
@@ -54,7 +54,7 @@ def avaliar(medidas, fases, referencia, desfecho=None):
             "o vídeo já começa com a pessoa em pé" if (fases.rotulo == 2).any()
             else "não vi a pessoa ficar em pé"
         )
-        return dict(momento=None, desfecho=final, respostas=fim, nao_medido=[f"Take-off não avaliado: {motivo}."] + faltou,
+        return dict(momento=None, desfecho=final, respostas=fim, nao_medido=[f"Subida não avaliada: {motivo}."] + faltou,
                     medidas=medidas, comparacao=comparacao, faixas=faixas)
 
     if comparacao.get("espuma_dois_lados") == "acima":
@@ -70,8 +70,7 @@ def avaliar(medidas, fases, referencia, desfecho=None):
         momento = None
         faltou.append("Momento na onda: não vi espuma perto de você. Ou você está longe do pico, ou o vídeo não deixa ver.")
     if momento:
-        faixa = referencia.faixa("dist_espuma") or (0, 0)
-        respostas.append(MOMENTOS[momento].format(v=_n(medidas["dist_espuma"] or 0), a=_n(faixa[0]), b=_n(faixa[1])))
+        respostas.append(MOMENTOS[momento])
     respostas += fim
 
     for nome in ("tempo_subida", "olhar", "quadril", "ombro"):
