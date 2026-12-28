@@ -109,7 +109,9 @@ origem, comprimido e em 720p ou menos.
 
 As telas de dentro (ondas, trecho, espera, quem analisar, falha, resultado e aviso de aparelho) seguem o mesmo visual claro. No
 resultado o video fica a esquerda e o veredito a direita. As pecas comuns do CSS comecam com `k-`; as de cada tela, com `o-`,
-`e-` ou `a-`. O que ainda esta escrito dentro do video de resultado (linha do tempo escura, veredito) continua como era.
+`e-` ou `a-`. Na
+pagina o video vem limpo, so com os esqueletos e a espuma; a linha do tempo e desenhada por ela, com as fases que o programa
+entrega (`linha_do_tempo` em `surf/video.py`). O programa do computador continua gravando tudo dentro do video.
 
 ### Proximos passos
 Sem instrutor por enquanto, o "ideal" vem de profissionais.

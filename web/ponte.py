@@ -78,6 +78,6 @@ async def analisar(fps, lados, alvo=None, so_ele=False):
             avisar("desenhando o ghost", 0.75 + 0.25 * i / len(analise.quadros))
             await asyncio.sleep(0)
         jpeg = io.BytesIO()
-        Image.fromarray(desenhista.quadro(q, i)[:, :, ::-1]).save(jpeg, "JPEG", quality=86)
+        Image.fromarray(desenhista.quadro(q, i, limpo=True)[:, :, ::-1]).save(jpeg, "JPEG", quality=86)
         prontos.append(to_js(jpeg.getvalue()))
-    return to_js([json.dumps(resultado, ensure_ascii=False), prontos])
+    return to_js([json.dumps({**resultado, "linha": desenhista.linha_do_tempo()}, ensure_ascii=False), prontos])

@@ -13,7 +13,8 @@ from .percepcao import ESQUELETO
 
 LARGURA, ALTURA, RODAPE = 1280, 720, 130
 PESSOA, GHOST, FORA, FUNDO = (255, 255, 255), (90, 230, 120), (255, 95, 80), (16, 24, 32)
-CORES_FASE = {0: (90, 150, 220), 1: (255, 190, 60), 2: (90, 230, 120)}
+ESPUMA = (207, 227, 221)
+CORES_FASE = {0: (90, 150, 220), 1: (255, 190, 60), 2: (207, 227, 221)}  # verde e so o surfista experiente
 NOMES_FASE = {0: "deitado", 1: "subindo", 2: "em pé"}
 
 
@@ -111,13 +112,44 @@ class Desenhista:
             return self.exemplo.em_pe / self.exemplo.fps + (i - self.f.em_pe) / self.t.fps
         return None
 
-    def quadro(self, imagem, i):
+    def linha_do_tempo(self):
+        """Fases em [fase, primeiro quadro, quadro seguinte ao ultimo], para a pagina desenhar a linha do tempo dela."""
+        voce = [int(r) if r in NOMES_FASE else None for r in self.f.rotulo]
+        curto = round(0.2 * self.t.fps)  # sumico rapido no meio de uma fase nao vira buraco
+        trechos = []
+        for q, fase in enumerate(voce):
+            if fase is None:
+                continue
+            if trechos and trechos[-1][0] == fase and q - trechos[-1][2] <= curto:
+                trechos[-1][2] = q + 1
+            else:
+                trechos.append([fase, q, q + 1])
+        experiente = []
+        for q in range(len(voce)):
+            fase = self._fase_do_ghost(q)
+            if fase is None:
+                continue
+            if experiente and experiente[-1][0] == fase:
+                experiente[-1][2] = q + 1
+            else:
+                experiente.append([fase, q, q + 1])
+        subida = self.exemplo.em_pe / self.exemplo.fps if experiente else None
+        return dict(quadros=len(voce), voce=trechos, experiente=experiente, subida_experiente=subida)
+
+    def _fase_do_ghost(self, q):
+        s = self.segundos(q) if self.exemplo is not None else None
+        if s is None or (s >= 0 and not self._ghost_visivel(q)):
+            return None
+        return 0 if s < 0 else 1 if s < self.exemplo.em_pe / self.exemplo.fps else 2
+
+    def quadro(self, imagem, i, limpo=False):
+        """limpo: so o video e os esqueletos, sem letreiro nem linha do tempo (a pagina mostra os dois do jeito dela)."""
         alto, largo = imagem.shape[:2]
         x0, y0, escala = self._vista(i, largo, alto)
-        if self.canto is None:
+        if self.canto is None and not limpo:
             self.canto = self._canto_livre(largo, alto)
         m = np.array([[escala, 0, -x0 * escala], [0, escala, -y0 * escala]])
-        vista = cv2.warpAffine(imagem, m, (LARGURA, ALTURA), flags=cv2.INTER_CUBIC, borderValue=FUNDO[::-1])
+        vista = cv2.warpAffine(imagem, m, (LARGURA, ALTURA), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
         tela = Image.new("RGB", (LARGURA, ALTURA + RODAPE), FUNDO)
         tela.paste(Image.fromarray(cv2.cvtColor(vista, cv2.COLOR_BGR2RGB)), (0, 0))
         camada = Image.new("RGBA", tela.size, (0, 0, 0, 0))
@@ -138,21 +170,24 @@ class Desenhista:
                 validos[11:] = False  # nao desenha perna que o modelo inventou
             _membros(d, para_tela(p[:, :2]), PESSOA + (255,), 5, validos)
         camada.paste((0, 0, 0, 0), (0, ALTURA, LARGURA, ALTURA + RODAPE))  # nada invade a linha do tempo
-        self._cabecalho(d)
+        if not limpo:
+            self._cabecalho(d)
         tela = Image.alpha_composite(tela.convert("RGBA"), camada)
+        if limpo:
+            return cv2.cvtColor(np.array(tela.convert("RGB").crop((0, 0, LARGURA, ALTURA))), cv2.COLOR_RGB2BGR)
         d = ImageDraw.Draw(tela)
         self._rodape(d, i)
         return cv2.cvtColor(np.array(tela.convert("RGB")), cv2.COLOR_RGB2BGR)
 
     def _espuma(self, d, i, para_tela):
-        """Seta do surfista ate a espuma mais proxima: verde = distancia de experiente."""
+        """Seta do surfista ate a espuma mais proxima: clara = distancia de experiente; vermelha = fora dela."""
         esq, dir_ = self.o.dist_esq[i], self.o.dist_dir[i]
         perto = np.fmin(esq, dir_)
         if self.ref is None or not np.isfinite(perto) or self.f.rotulo[i] not in (1, 2):
             return
         # Espuma perto e bom, menos quando a onda ja quebrou em volta (tarde).
         boa = self.ref.comparar("dist_espuma", perto) == "dentro" and not self.tarde
-        cor = GHOST if boa else FORA
+        cor = ESPUMA if boa else FORA
         lado = 1 if dir_ == perto else -1
         y = self.t.caixas[i, 3] + 0.12 * self.corpo[i]
         x = (self.t.caixas[i, 0] + self.t.caixas[i, 2]) / 2  # a distancia conta do meio do corpo
@@ -215,21 +250,17 @@ class Desenhista:
         for q, r in enumerate(self.f.rotulo):
             if r in CORES_FASE:
                 d.rectangle([X(q), ALTURA + 16, X(q + 1), ALTURA + 46], fill=CORES_FASE[r])
-        if self.exemplo is not None:
-            passo = self.exemplo.em_pe / self.exemplo.fps
-            for q in range(n):
-                s = self.segundos(q)
-                fase = 0 if s < 0 else 1 if s < passo else 2
-                if s < 0 or self._ghost_visivel(q):
-                    d.rectangle([X(q), ALTURA + 56, X(q + 1), ALTURA + 86], fill=CORES_FASE[fase])
+        for q in range(n):
+            fase = self._fase_do_ghost(q)
+            if fase is not None:
+                d.rectangle([X(q), ALTURA + 56, X(q + 1), ALTURA + 86], fill=CORES_FASE[fase])
         d.line([X(i), ALTURA + 10, X(i), ALTURA + 92], fill=(255, 255, 255), width=3)
         x = x0
         for fase, nome in NOMES_FASE.items():
             d.rectangle([x, ALTURA + 102, x + 16, ALTURA + 118], fill=CORES_FASE[fase])
             d.text((x + 24, ALTURA + 98), nome, font=_fonte(19), fill=(200, 210, 220))
             x += 130
-        quem = "profissional" if self.exemplo is not None and self.exemplo.profissional else "surfista experiente"
-        d.text((x1, ALTURA + 98), f"branco = você    verde = {quem}", font=_fonte(19), fill=(200, 210, 220),
+        d.text((x1, ALTURA + 98), "branco = você    verde = surfista experiente", font=_fonte(19), fill=(200, 210, 220),
                anchor="ra")
 
 

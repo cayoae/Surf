@@ -407,16 +407,33 @@ button, input, select, textarea { font: inherit; color: inherit; }
 /* topo: o video no canto, a leitura ao lado */
 :where(#pronto) .a-topo{display:grid;grid-template-columns:var(--a-v) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
 :where(#pronto) .a-video{grid-area:1/1/3/2;display:flex;flex-direction:column;background:var(--k-agua)}
-:where(#pronto) .a-video img{width:100%;height:auto;aspect-ratio:1280/850;object-fit:cover;background:var(--k-tinta);cursor:pointer}
+:where(#pronto) .a-video img{width:100%;height:auto;aspect-ratio:1280/720;object-fit:cover;background:var(--k-tinta);cursor:pointer}
 :where(#pronto) .a-ler{display:flex;flex-direction:column}
 /* tocador */
-:where(#pronto) .a-tocador{display:grid;gap:0;padding:0 28px 16px}
-:where(#pronto) .a-tocador input{appearance:none;width:100%;height:44px;margin:0;background:none;cursor:pointer}
-:where(#pronto) .a-tocador input::-webkit-slider-runnable-track{height:8px;background:linear-gradient(var(--k-tinta) 0 0) 0/var(--a-p) 100% no-repeat #8FB3A9}
-:where(#pronto) .a-tocador input::-moz-range-track{height:8px;background:linear-gradient(var(--k-tinta) 0 0) 0/var(--a-p) 100% no-repeat #8FB3A9}
-:where(#pronto) .a-tocador input::-webkit-slider-thumb{appearance:none;width:14px;height:30px;margin-top:-11px;background:var(--k-tinta)}
-:where(#pronto) .a-tocador input::-moz-range-thumb{width:14px;height:30px;border:0;border-radius:0;background:var(--k-tinta)}
-:where(#pronto) .a-bots{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between}
+:where(#pronto) .a-tocador{display:grid;gap:14px;padding:0 0 16px}
+/* a linha do tempo e tambem o controle do video: o campo de arrastar fica transparente sobre ela */
+:where(#pronto) .a-linha{position:relative;padding:14px 0 16px;background:var(--k-papel);user-select:none}
+:where(#pronto) .a-linha input{appearance:none;position:absolute;z-index:2;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize}
+:where(#pronto) .a-linha input::-webkit-slider-thumb{appearance:none;width:3px;height:100%}
+:where(#pronto) .a-linha input::-moz-range-thumb{width:3px;border:0}
+:where(#pronto) .a-linha:has(input:focus-visible){outline:3px solid var(--k-tinta);outline-offset:-3px}
+:where(#pronto) .a-quem{display:flex;align-items:center;gap:12px;margin:0 0 6px 28px!important;font-size:17px;line-height:1.2}
+:where(#pronto) .a-quem b{font-weight:800;font-size:16px;line-height:1;padding:6px 10px;border:2px solid var(--k-tinta);background:#fff}
+:where(#pronto) .a-quem b.exp{background:#3DE07A}
+:where(#pronto) .a-quem span{display:flex;align-items:center;gap:7px;font-weight:600}
+:where(#pronto) .a-quem span::before{content:"";width:14px;height:14px;background:var(--k-tinta)}
+:where(#pronto) .a-fila{position:relative;height:36px}
+#linha-outro .a-quem{margin-top:12px!important}
+:where(#pronto) .a-fila span{position:absolute;top:0;bottom:0;container-type:inline-size;overflow:hidden;font-weight:600;font-size:16px;line-height:36px;white-space:nowrap;background:var(--k-agua)}
+:where(#pronto) .a-fila span.a-f1{background:var(--k-tinta);color:#fff}
+:where(#pronto) .a-fila span.a-f2{background:var(--k-linha)}
+:where(#pronto) .a-fila em{font-style:normal;padding-left:10px}
+:where(#pronto) .a-fila span.a-borda em{padding-left:28px}
+@container (max-width:76px){:where(#pronto) .a-fila em{display:none}}
+@container (max-width:92px){:where(#pronto) .a-fila .a-borda em{display:none}}
+:where(#pronto) .a-agora{position:absolute;z-index:1;top:0;bottom:0;left:calc(1.5px + (100% - 3px)*var(--a-p)/100);width:3px;translate:-50% 0;background:var(--k-laranja);outline:1.5px solid var(--k-tinta)}
+:where(#pronto) .a-agora::before{content:"";position:absolute;left:0;top:0;translate:calc(var(--a-p)*-1% + var(--a-p)*.03px) 0;width:18px;height:22px;background:var(--k-laranja);border:2px solid var(--k-tinta)}
+:where(#pronto) .a-bots{padding:0 28px;display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between}
 :where(#pronto) .a-bots>div{display:flex}
 :where(#pronto) .a-bots .k-b2{white-space:nowrap}
 :where(#pronto) .a-bots .k-b2+.k-b2{margin-left:-2px}
@@ -435,7 +452,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 :where(#pronto) .a-nota{font-size:16px;line-height:1.4;color:#CFE3DD}
 :where(#pronto) .a-falta{background:var(--k-agua);padding:22px 28px 24px}
 :where(#pronto) .a-falta h2{font-weight:800;font-size:19px;line-height:1.25;margin-bottom:6px}
-:where(#pronto) .a-topo{--a-v:min(65.5cqw,max(56cqw,(100svh - 194px)*1.506));--a-t:clamp(96px,13cqw,240px);grid-template-rows:minmax(0,1fr)}
+:where(#pronto) .a-topo{--a-v:min(65.5cqw,max(56cqw,(100svh - 336px)*1.778));--a-t:clamp(96px,13cqw,240px);grid-template-rows:minmax(0,1fr)}
 :where(#pronto) .a-video{grid-row:1}
 :where(#pronto) .a-faz{font-size:54px;line-height:.98}
 /* nome comprido ("Cedo ou longe do pico"): letra menor e, na janela estreita, a frase desce */
@@ -490,8 +507,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
 @container (max-width:1000px){
 :where(#pronto) .a-topo{display:block}
 :where(#pronto) .a-video img{max-height:none}
-:where(#pronto) .a-tocador{padding:0 28px 12px}
-:where(#pronto) .a-tocador input{height:36px}
 :where(#pronto) .a-tocador .k-b2{padding:8px 14px}
 :where(#pronto) .a-ler{display:block}
 :where(#pronto) .a-diz{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 32px;align-items:center;padding:18px 28px 22px}
@@ -794,8 +809,11 @@ body[data-tela=inicio] { overflow-x: hidden; }
 <main id="pronto" hidden><div class="k">
 <header class="k-barra"><p class="k-marca">Surf Analyzer</p><button class="k-b2 recomecar">Escolher outro vídeo</button></header>
 <div class="a-topo">
-<div class="a-video"><canvas id="saida" width="1280" height="850" role="img" aria-label="Seu vídeo com o desenho do surfista experiente"></canvas>
-<div class="a-tocador"><input type="range" id="posicao" min="0" max="1" step="1" value="0" aria-label="Posição no vídeo">
+<div class="a-video"><canvas id="saida" width="1280" height="720" role="img" aria-label="Seu vídeo com o desenho do surfista experiente"></canvas>
+<div class="a-tocador"><div class="a-linha" id="linha">
+<p class="a-quem"><b>Você</b><span id="linha-seu-tempo"></span></p><div class="a-fila" id="linha-voce" aria-hidden="true"></div>
+<div id="linha-outro"><p class="a-quem"><b class="exp">Surfista experiente</b><span id="linha-tempo-dele"></span></p><div class="a-fila" id="linha-experiente" aria-hidden="true"></div></div>
+<i class="a-agora"></i><input type="range" id="posicao" min="0" max="1" step="1" value="0" aria-label="Posição no vídeo"></div>
 <div class="a-bots"><div><button class="k-b2 a-tocar" id="tocar">Pausar</button></div><div><button class="k-b2" id="volta" aria-label="Voltar um quadro">◀ Quadro</button><button class="k-b2" id="avanca" aria-label="Avançar um quadro">Quadro ▶</button></div><div><button class="k-b2 velocidade" data-v="1">Lento</button><button class="k-b2 velocidade" data-v="0.4">Bem lento</button><button class="k-b2 velocidade" data-v="2">Normal</button></div></div></div></div>
 <div class="a-ler"><div class="a-diz" id="diz"><h1 class="a-ver" id="veredito"></h1><div id="frases"></div></div>
 <div class="a-dica" id="dicas"></div>
@@ -1133,8 +1151,9 @@ async function resultado({ relatorio: r, quadros }) {
   $("veredito").textContent = VEREDITO[r.momento] || "Sem veredito";
   $("diz").className = "a-diz" + (r.momento === "cedo" ? " a-longo" : "");
   // As respostas vem em ordem: a do momento, a de como a onda acabou e as dicas. Em cada uma, a primeira frase explica e a segunda diz o que fazer.
+  const junto = t => t.replace(/(\d) (s|corpos?)\b/g, "$1\u00a0$2");   // o numero nao se separa da unidade
   const partir = t => { const nota = t.match(/ (\(.*\))$/)?.[1], [, porque, faz] = t.replace(/ \(.*\)$/, "").match(/^(.*?[^\d]\.)(?: (.*))?$/); return { porque, faz, nota }; };
-  const fila = [...r.respostas], leitura = [], dicas = [];
+  const fila = r.respostas.map(junto), leitura = [], dicas = [];
   if (r.momento) { const { porque, faz } = partir(fila.shift().replace(/^[^:]+: (.)/, (_, c) => c.toUpperCase())); leitura.push(porque); if (faz) dicas.push({ faz }); }
   if (r.desfecho && r.desfecho.situacao !== "curto") leitura.push(fila.shift());
   dicas.push(...fila.map(partir));
@@ -1157,8 +1176,29 @@ async function resultado({ relatorio: r, quadros }) {
   marcarOpiniao(null); $("comentario").value = ""; $("guardado").textContent = "";
   $("saida").width = imagens[0].width; $("saida").height = imagens[0].height;
   $("posicao").max = imagens.length - 1;
+  linhaDoTempo(r);
   if (daVez && daVez === usada) daVez.vista();
   mostrar("pronto"); velocidade(1); desenhar(0); tocar(true);
+}
+
+/* ---- linha do tempo: as fases da pessoa e do surfista experiente, na mesma escala ---- */
+const FASES = ["deitado", "subindo", "em pé"];
+function linhaDoTempo({ linha, medidas }) {
+  const ate = Math.max(1, linha.quadros - 1), lugar = q => 100 * Math.min(q / ate, 1);
+  for (const [id, trechos] of [["linha-voce", linha.voce], ["linha-experiente", linha.experiente]])
+    $(id).replaceChildren(...trechos.map(([fase, de, fim]) => {
+      const s = el("span", "", `a-f${fase}` + (de ? "" : " a-borda"));
+      s.style.left = lugar(de) + "%"; s.style.width = lugar(fim) - lugar(de) + "%"; s.append(el("em", FASES[fase]));
+      return s;
+    }));
+  for (const [id, tempo] of [["linha-seu-tempo", medidas.tempo_subida], ["linha-tempo-dele", linha.subida_experiente]]) {
+    $(id).hidden = tempo == null; $(id).textContent = tempo == null ? "" : `${virgula(tempo)} s subindo`;
+  }
+  $("linha-outro").hidden = !linha.experiente.length;
+}
+function onde({ r, quadro }) {   // o que o leitor de tela diz ao arrastar
+  const fase = r.linha.voce.find(([, de, fim]) => quadro >= de && quadro < fim);
+  return `Quadro ${quadro + 1} de ${r.linha.quadros}` + (fase ? `, ${FASES[fase[0]]}` : "");
 }
 
 /* ---- tocador: o resultado sao imagens, uma por quadro ---- */
@@ -1166,7 +1206,7 @@ let tocando = false, ritmo = 1, ultimo = 0;
 function desenhar(i) {
   atual.quadro = (i + atual.imagens.length) % atual.imagens.length;
   $("saida").getContext("2d").drawImage(atual.imagens[atual.quadro], 0, 0);
-  $("posicao").value = atual.quadro; $("posicao").style.setProperty("--a-p", 100 * atual.quadro / Math.max(1, atual.imagens.length - 1) + "%");
+  $("posicao").value = atual.quadro; $("posicao").setAttribute("aria-valuetext", onde(atual)); $("linha").style.setProperty("--a-p", 100 * atual.quadro / Math.max(1, atual.imagens.length - 1));
 }
 function passar(agora) {
   if (!tocando) return;

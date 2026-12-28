@@ -176,6 +176,22 @@ def test_desenha_o_video(ref):
     d = Desenhista(t, corpo, f, o, ref, relatorio.avaliar(R.medir(f, o, FPS), f, ref))
     assert d.titulo[0][0] == "NA HORA"
     assert d.quadro(cena()[0], f.em_pe).shape == (ALTURA + RODAPE, LARGURA, 3)
+    assert d.quadro(cena()[0], f.em_pe, limpo=True).shape == (ALTURA, LARGURA, 3)
+
+
+def test_linha_do_tempo_da_pagina(ref):
+    from surf.video import Desenhista
+
+    t = takeoff()
+    f, corpo = dividir(t), np.full(len(t.caixas), CORPO)
+    o = O.Onda(None, *[np.full(len(corpo), 0.1)] * 3)
+    f.rotulo[2] = -1  # sumico de um quadro no meio do deitado
+    linha = Desenhista(t, corpo, f, o, ref).linha_do_tempo()
+    assert linha["quadros"] == len(corpo)
+    assert linha["voce"] == [[0, 0, f.inicio_subida], [1, f.inicio_subida, f.em_pe], [2, f.em_pe, len(corpo)]]
+    assert [x[0] for x in linha["experiente"]] == [0, 1, 2] and linha["experiente"][1][1] == f.inicio_subida
+    assert linha["subida_experiente"] > 0
+    assert Desenhista(t, corpo, f, o, None).linha_do_tempo()["experiente"] == []
 
 
 def test_ghost_esconde_pernas_que_o_exemplo_nao_mostrava():
